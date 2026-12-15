@@ -1540,7 +1540,8 @@ o risco** (deveria vigiar a < 2h do anel, não a < 2h + 1 dx); a rodada é váli
 
 **Leitura.**
 
-1. **A resposta à dose é monotônica no raio e no motor** — os primários da §1:
+1. **[CORRIGIDO em §21.7: vale só para o raio; motor e expansão do R1 não se sustentam entre sementes]**
+   **A resposta à dose é monotônica no raio e no motor** — os primários da §1:
    `R99` −5.7% → −9.7%, `a_mar_bio_p95` 0.625 → 0.556. E **na dose do R2 a taxa de expansão também
    responde** (−17.5%, 3× o ruído), o que o R1″ não mostrava. A pergunta da série ("a rugosidade
    atrapalha?") tem agora resposta afirmativa em duas doses, com efeito crescente.
@@ -1563,5 +1564,53 @@ o risco** (deveria vigiar a < 2h do anel, não a < 2h + 1 dx); a rodada é váli
    o mecanismo mais direto do raio menor: a colônia não perde o avanço das pontas, perde o
    enchimento entre elas, e o corpo engole os pilares em vez de contorná-los.
 
-**Para o R3 (Λ = 16):** manter as predições de raio e motor (monotônicas), usar P(parada | contato)
+**Para o R3 (Λ = 16; motor retirado em §21.7):** manter as predições de raio e motor (monotônicas), usar P(parada | contato)
 **absoluto** em vez da razão, e ler a largura como teste da hipótese da fresta (item 3).
+
+### 21.7 CORREÇÃO — duas sementes e o R2 com correção de bolsão (2026-12-15)
+
+**Por que.** O R2 da §21.6 (`R2_lambda20`) foi rodado antes de `RASTRO_BOLSAO` = 0.7 ser adotado
+(CLAUDE.md, lição #110-F); liso e R1″ já o usam. Comparar R1″ × R2 misturava a dose com a correção.
+Rodado de novo como `runs/rugosidade/R2_bolsao` (só Λ difere do `R1pp_bolsao`, verificado por diff).
+
+**As realizações por thread não existem aqui.** Os runs rodam sem `--openmp`, em série; o mesmo
+snapshot com `OMP_NUM_THREADS` = 5 e 10 saiu **bit-a-bit idêntico** (log e as 24 arrays do HDF5).
+A lição #88 (dependência do número de threads) vale só com OpenMP ligado. Realização nova exige
+**trocar `SEED`**. Rodados com `SEED` = 20260807: `runs/swarm/P2R23_bolsao_s2`,
+`runs/rugosidade/R1pp_bolsao_s2`, `runs/rugosidade/R2_bolsao_s2`.
+
+**Ruído entre sementes (liso × liso), muito maior que o "P2 × P2" usado até aqui** (1.1% / 5.9%):
+`R99` médio 4.4%, `dR/dt` 8.5%, motor na frente 19%. Logo **a comparação válida é a razão PAREADA
+pela semente** (rugoso / liso com a mesma semente), não o valor absoluto contra uma faixa de ruído.
+
+**Razão pareada (semente 1 / semente 2),** janelas do `plots/serie_rugosidade.py`
+(`R99` em t ∈ [35, 48], `dR/dt` ajustado em t ∈ [25, 48]):
+
+| | R1 (Λ = 28) | R2 (Λ = 20) | concorda entre sementes? |
+|---|---:|---:|---|
+| `R99` | 0.944 / 0.931 | 0.918 / 0.897 | **sim, ~2 pontos — robusto e monotônico** |
+| `dR/dt` | 1.016 / 0.897 | 0.892 / 0.818 | R2 abaixo de 0.9 nas duas; **R1 não resolvido** |
+| motor `\|a_mar\|`, 20 vivas mais externas | 0.79 / 0.72 | 0.85 / 0.71 | não |
+| motor `\|a_mar\|`, 50 vivas | 0.67 / 0.88 | 0.60 / 0.48 | não |
+| `\|∇c_s\|`, 20 vivas | 0.89 / 0.89 | 1.04 / 0.93 | não para o R2 |
+| `\|∇c_s\|`, 50 vivas | 0.80 / 0.90 | 1.03 / 0.83 | não |
+
+(motor e `\|∇c_s\|`: média interpolada em t ∈ [30, 50]; `\|∇c_s\|` reconstruído offline com o
+gradiente SPH do spline cúbico, só fonte `fluid`, porque `grad_cs` não é gravado nos quadros.)
+
+**Leitura.**
+1. **O único resultado de dose robusto é o raio:** −6% no R1 e −9% no R2, monotônico, nas duas
+   sementes. Substitui o item 1 da §21.6.
+2. **Expansão:** o R2 desacelera (−11% a −18%) nas duas sementes; no R1 a razão vai de 1.02 a 0.90,
+   ou seja **a expansão do R1 não é distinguível do liso**.
+3. **Motor na frente: sem resolução para separar doses.** Nenhuma das quatro métricas concorda entre
+   sementes (variação de 10 a 40 pontos, contra ~2 do raio). Saiu da `fig_serie_dose`; o motor entra
+   na tese como **mecanismo** (o pilar impermeável represa `c_s`, `fig_serie_quimica`), não como
+   curva de dose. Separar R1 de R2 no motor exigiria ~5–10 sementes por ponto.
+4. A queda de `\|∇c_s\|` nos líderes para 0.63 / 0.58 (CLAUDE.md, lição #110-E, medida no R2
+   antigo e com uma realização) **não se reproduz**: no R2 com bolsão ela fica em 0.93–1.04.
+5. **Contagem de escuras num quadro varia ~2× entre sementes** (R2: 94 / 199; liso: 34 / 70). Não
+   usar como métrica de comparação entre doses.
+
+**Para o R3 (Λ = 16):** pré-registrar só raio e expansão, como razão pareada, e rodar as duas
+sementes desde o início.

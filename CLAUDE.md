@@ -634,6 +634,11 @@ conda install mpi4py -c conda-forge
 > `_verif_*`) e **`runs/rugosidade/`** (Pass L: pilares). Rodada nova de rugosidade vai para
 > `runs/rugosidade/<nome>`; qualquer outra, para `runs/swarm/<nome>`. As 185 referencias deste
 > documento, dos `docs/` e dos `tools/` foram reescritas para os caminhos novos na mesma data.
+>
+> **`runs/` E SO LOCAL (2026-12-15, decisao da usuaria):** o diretorio inteiro esta no `.gitignore`
+> e saiu do indice do git (os snapshots de `main.py`/`src/` de cada rodada continuam no disco, nao no
+> repositorio). As figuras de `plots/serie_rugosidade.py` sao gravadas em `plots/serie/`, e o R1''
+> (`runs/rugosidade/R1pp_bolsao`) aparece nelas so como **R1**.
 
 **Entry point:** [main.py](main.py) — parametros fisicos como globais (baseline P2), `SwarmApp(Application)` cria particulas, scheme e solver. O `post_step` faz tres coisas, nesta ordem: registra o `log.csv` a cada `print_freq` ([main.py:350](main.py#L350) `_registra`), insere filler no vacuo estrutural (`_insere_vacuo`, C3.4) e deposita o rastro do wake (`_deposita_rastro`).
 
@@ -2672,6 +2677,100 @@ Calibracao pos-Passes A-I.7. **MARCO I.7:** Transicao blob→dendritico confirma
     cinco reguas de forma (#95/#99); o P2R26 reprova em **seis de seis** (motor 0.587, dedos 17 contra
     9-15, area/disco 0.32 contra 0.35-0.39, AR 13.7 contra 3.8-11.2, nucleo 0.28 contra ~0.36, baia
     0.25 contra ~0.34). `beta` = 5.0 mantido.
+
+110. **AS PARTICULAS ESCURAS DO PAINEL DO RUGOSO SAO UM ERRO DE MODELO (alvo da colonizacao
+    auto-diluido em bolsoes de limbo), MAS CORRIGI-LO SOLTA O LACO DO DISCO DA #90 — o limbo
+    auto-diluido era o freio** (2026-10-29, `runs/rugosidade/R1pp_doador_REPROVADO` e
+    `runs/swarm/P2R23_doador_REPROVADO`; analise offline com pilares VIRTUAIS no P2R23):
+
+    **(A) O que sao.** As 294 escuras do `fig_serie_painel` do R1'' (3.2% do painel; liso 34, 0.3%)
+    NAO sao limbo nem filler: sao VIVAS em `rho_b` 0.1-0.2 (o painel e viridis 0.1-0.8). Dois grupos:
+    jovens no meio normal da rampa (o liso tambem tem) e ~190 **velhas** que entraram na rampa em
+    t<=16 junto com as recrutas densas (mesma idade, ~35 s) e subiram mais devagar. No liso nenhuma
+    recruta de 30-40 s e escura; no rugoso, 35%.
+
+    **(B) Causa medida.** Nao e gate (aberto 99-100% nos dois grupos apos t=16) nem distancia ao
+    pilar (~4 dx nos dois). E o **alvo-doador** `Sum V rho_b^2 W / Sum V rho_b W`: 0.06-0.09 nas
+    escuras contra 0.30 nas densas, com **82-93% do peso doador vindo de limbo**. O pilar cria
+    bolsoes de agar que a colonizacao recruta juntos, sem filler perto; cada recruta relaxa para a
+    media das vizinhas, tambem em ~0.01. No liso o limbo e <=9% do peso doador.
+
+    **(C) Classificacao das diferencas liso x rugoso no `rho_b` (pilares virtuais = mesmas posicoes
+    no P2R23).** A equacao de `rho_b` nao tem termo de pilar; ele age pelas ENTRADAS dela.
+    - *Interferencia fisica (verificada):* frente segurada e colonia empilhada na face de montante
+      (1242 contra 427 a jusante, t=50), escoamento contornando (v_tang/v_norm 1.4-2.7, forca de
+      contato mediana zero); `c_s` da colonia perto do pilar 0.34-0.38 contra 0.21-0.23 — e
+      impermeabilidade CORRETA: o Laplaciano de Brookshaw truncado so com fonte `fluid` da 1.04x o
+      exato para campo sem fluxo normal e 3.6x (termo de fluxo bloqueado de Neumann) para campo com
+      fluxo, 0.98-1.05 alem de 2 dx (`scratchpad/lap_parede.py`); frente global mais lenta (R99 3.68
+      x 4.07), mais vivas em toda parte (#86).
+    - *Pilar via construto do modelo (cinza):* com `c_s` alto o agar de montante e colonizado antes
+      de o rastro passar, e vira viva em vez de filler (vivas 14% x 6% do painel). Mesmas regras; o
+      rastro e dispositivo numerico de construcao do corpo, declarar.
+    - *Erro de modelo:* (B). O filler (86-94% do painel) ja tem a MESMA distribuicao nos tres runs
+      (0.40/0.46/0.55). Desvios menores conhecidos: sigma_a p10 0.92 e `rho` -10% a <2 dx da parede.
+
+    **(D) Duas alavancas testadas e REPROVADAS.**
+    1. *`RASTRO_LIMBO`* (rastro converte limbo `rho_b<0.1`; removido do codigo): engole o limbo
+       inteiro (370 -> 0 em t=8) e **as 46 vivas novas do controle, TODAS vindas do limbo**, viram
+       filler; vivas congelam em 155. Limiar em `rho_b` nao separa recruta de escura — todo recruta
+       comeca abaixo dele (licao #84).
+    2. *`COL_DONOR_MIN`=0.1* (nao-filler so doa com `rho_b>=0.1`; preservado em 0.0, no-op verificado
+       bit-a-bit): alvo do limbo 0.25 -> 0.39 como previsto, motor dos lideres intacto em t=16. Em
+       t=50: escuras VELHAS corrigidas (30-40 s: 35% -> 12%, p50 0.23 -> 0.26; liso 0.29), mas
+       **vivas 14% -> 33% do painel, escuras 294 -> 1540**, `c_s` do corpo 0.78 -> 0.92, nucleo 0.46
+       -> 0.55, baia 0.45 -> 0.54, dedos 13 -> 11, AR 6.1 -> 5.2, e as vivas mais externas viram
+       recrutas de `rho_b` 0.11 com metade da forca. Laco da #90. No liso quase neutro na forma, mas
+       escuras 34 -> 110 e iter/t 62 -> 81. Predicoes erradas: previ liso dentro de 5% (deu +11% de
+       vivas em t=14) e bolsoes caindo perto do pilar (subiram 4.6 -> 5.1).
+
+    **(E) Erro de metodo a nao repetir:** o sinal de aborto pre-registrado (`a_mar_bio_p95` do log
+    -30%) disparou por contaminacao de composicao (+130 recrutas internas de forca baixa); na frente,
+    com os mesmos 23 lideres, a forca SUBIU. Sinal de motor em teste de recrutamento deve ser medido
+    em POPULACAO FIXA (as N vivas mais externas), nunca sobre todas as vivas (#46/#53).
+    **Aplicado a serie de rugosidade (2026-12-14):** `plots/serie_rugosidade.py` mede o motor
+    como a mediana de `|a_mar|` nas 20 vivas mais externas de cada quadro (paineis (c) da
+    `fig_serie_dose` e (b) da `fig_serie_lideres`). O `a_mar_bio_p95` do log mistura dois
+    efeitos: os pilares DOBRAM as vivas (568 -> 1110-1160, com 18-20% a < 3 dx de um pilar,
+    contra 2% no liso), e o p95 passa a ser lido em r ~ 0.6 R99 em vez de 0.76. Separando, a
+    queda fisica que sobra na frente e de gradiente, nao de gate (gate = 1 nos tres): o agar a
+    frente dos lideres tem `c_s` 0.21 contra 0.14 no liso (pilar impermeavel represa o
+    surfactante), e `|grad c_s|` nos lideres cai 0.81 -> 0.63 (R1'') / 0.58 (R2). Motor na
+    frente, media t in [30, 50]: R1'' (bolsao) 0.80 do liso (0.73-0.85 conforme a estatistica e
+    o quadro t=30.7, que e o salto de fase do liso), R2 0.73 (0.70-0.74, robusto).
+    **CORRIGIDO (2026-12-15, `docs/CRITERIOS_RUGOSIDADE.md` §21.7):** os numeros acima sao de UMA
+    realizacao e do R2 antigo (sem `RASTRO_BOLSAO`). Com duas sementes (`SEED` 20260806 e
+    20260807; os runs sao seriais, entao trocar threads NAO gera realizacao — sai bit-a-bit igual)
+    e o R2 com bolsao, a razao pareada do motor na frente discorda entre sementes em 10-40 pontos
+    (`|a_mar|` 20 vivas: R1 0.79/0.72, R2 0.85/0.71) e a de `|grad c_s|` no R2 fica em 0.93-1.04,
+    sem a queda para 0.58. **O motor na frente nao separa doses** e saiu da `fig_serie_dose`; o
+    unico resultado de dose robusto e o raio (razao pareada R1 0.94/0.93, R2 0.92/0.90).
+
+    **Consequencia:** no rugoso o limbo auto-diluido era o freio do laco filler-doador -> recruta ->
+    `c_s` -> gate (#90). Corrigir o alvo sem outro freio troca 3% de escuras velhas por 16% de
+    escuras jovens e um nucleo maior. Ate haver alavanca para o laco, as escuras do R1'' ficam e devem
+    ser declaradas na tese como efeito do modelo (media do doador em bolsoes criados pelos pilares),
+    nao como efeito biologico do pilar.
+
+    **(F) `RASTRO_BOLSAO` = 0.7 — ADOTADO (2026-10-30, decisao da usuaria).** O rastro converte em
+    filler tambem o limbo de BOLSAO: nao-filler em `0 < rho_b < 0.1` cujo peso doador vem mais de
+    70% de outro limbo (o resto do limbo segue recrutavel, ao contrario do `RASTRO_LIMBO`
+    reprovado). Ataca a causa medida em (B) sem tocar o alvo-doador, entao nao solta o laco da #90.
+    `main.py`/`src/` estao BIT-A-BIT iguais a `runs/rugosidade/R1pp_bolsao` (com `use_pilares`=False,
+    a `runs/swarm/P2R23_bolsao`). Medido em t=50, mesma semente e 10 threads:
+    - *Liso:* no-op pratico (N 10650 -> 10651, R99 4.07 nos dois).
+    - *Rugoso:* a rampa de `rho_b` por idade passa a seguir a lei do liso (recrutas de 30-40 s
+      escuras: 35% -> 1%); escuras 294 -> 203 (as restantes sao recrutas jovens, pela mesma lei do
+      liso — o alvo pre-registrado < 150 estava mal calibrado); R99 3.68 -> 3.89; 241 conversoes de
+      bolsao, a ~0.56 do centro do pilar mais proximo, 60% em -50 a -10 graus.
+    - *Dedos:* o criterio pre-registrado (14.0 -> 11.7 em t ∈ [35, 50], prom 0.06) NAO e robusto:
+      varrendo a prominencia a diferenca some em 0.01 (17.0 x 16.8) e cresce com ela — nao satura
+      (#108). Nenhum dedo some; dois ficam mais curtos (-7 e -132 graus), e so um deles tem
+      conversoes por perto (46 contra 0), enquanto os dedos com mais conversoes (-37: 62; 167: 30)
+      ficaram intactos. Compativel com divergencia caotica (runs identicos ate t=12.6). **Segunda
+      realizacao NAO rodada** — a atribuicao dos dois dedos curtos fica em aberto.
+    Declarar na tese: e um dispositivo numerico do rastro (como o proprio rastro), que remove um
+    erro do alvo-doador em bolsoes; nao e fisica do pilar.
 
 75. **A LARGURA DO BRACO: cintura em r/R99=0.65, barriga em 0.83, razao 2.1x — e a barriga
     ACOMPANHA A FRENTE. Quatro alavancas refutadas por medicao antes de rodar, e o

@@ -41,4 +41,4 @@ make view
 
 ## Tabela de parâmetros
 
-![alt text](image.png)
+![alt text](/assets/image.png)

@@ -1,8 +1,8 @@
 """Figuras de comparacao da serie de rugosidade (Pass L): liso contra todas as rugosas.
 
     python plots/serie_rugosidade.py                       # serie padrao
-    python plots/serie_rugosidade.py liso=runs/swarm/P2R23_conduz \
-        R1pp=runs/rugosidade/R1pp_lambda28_anel_shift R2=runs/rugosidade/R2_lambda20
+    python plots/serie_rugosidade.py liso=runs/swarm/P2R23_bolsao \
+        R1=runs/rugosidade/R1pp_bolsao R2=runs/rugosidade/R2_bolsao
     python plots/serie_rugosidade.py --refaz               # ignora o cache
 
 Pos-processamento puro dos quadros HDF5 e do log.csv de cada rodada (nao roda simulacao).
@@ -14,15 +14,19 @@ Cada figura responde a uma pergunta da tese; tres seguem figuras do artigo do pr
 (Fig. 3) e grandeza x porosidade em rede e em meio sorteado (Fig. 7 dir.).
 
   fig_serie_crescimento  area contra t; area contra raio de giro (log-log)
-  fig_serie_dose         raio, expansao e motor relativos ao liso, e D_b, contra a porosidade
+  fig_serie_dose         raio e expansao relativos ao liso (pareados pela semente), e D_b, contra a porosidade
   fig_serie_lideres      numero de lideres e motor contra t
-  fig_serie_quimica      sombra de c_s atras do pilar, halo L/R
+  fig_serie_quimica      c_s em volta do pilar e no corte pelo centro, contra o liso
   fig_serie_painel       colonias em t=50 lado a lado, particulas sobre o nutriente (Fig. 3)
 
 DEFINICOES:
   colonia      rho_b >= 0.1 ou filler (§2.2); R99 = percentil 99 do raio dela
   area         area da mascara da fig_tese (regiao sem agar) com os pilares descontados
   raio de giro raiz da media de r^2 das particulas da colonia
+  motor        mediana de |a_mar| nas N_FRENTE vivas mais externas de cada quadro (populacao
+               fixa). O a_mar_bio_p95 do log e lido sobre TODAS as vivas, e os pilares dobram
+               essa populacao com recrutas internas de gradiente fraco: o p95 passa a ser
+               decidido no interior (contaminacao de composicao, licoes #46/#110-E)
   lider        viva (nao filler, rho_b >= 0.1) com r >= 0.7*R99 (tools/desfecho_contato.py) e
                avancando (u_r >= 0.02); sem o filtro de velocidade, recrutas recem-convertidas
                junto aos pilares inflam a contagem em picos transitorios
@@ -66,15 +70,24 @@ JANELA = (35.0, 50.0)
 JANELA_R = (35.0, 48.0)
 JANELA_DRDT = (25.0, 48.0)
 CAIXAS_DX = (1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0)
-VERSAO = 10
+VERSAO = 11
 N_PM, W_PM = 49, 4.0  # grade do pilar medio: 49 x 49 pontos em +-4 raios
+N_FRENTE = 20  # vivas mais externas: populacao fixa do motor
+JANELA_MOTOR = (30.0, 50.0)
 UR_ATIVO = 0.02  # lider que avanca; recruta recem-convertida anda 0.003-0.01
 CACHE = os.path.join(AQUI, "_cache_serie")
 
 SERIE = [
-    ("liso", "runs/swarm/P2R23_conduz"),
-    ("R1″", "runs/rugosidade/R1pp_lambda28_anel_shift"),
-    ("R2", "runs/rugosidade/R2_lambda20"),
+    ("liso", "runs/swarm/P2R23_bolsao"),
+    ("R1", "runs/rugosidade/R1pp_bolsao"),
+    ("R2", "runs/rugosidade/R2_bolsao"),
+]
+# segunda semente (SEED = 20260807), mesma ordem e mesmos nomes da SERIE: com ela a
+# fig_serie_dose plota a razao PAREADA pela semente e a dispersao entre as duas como barra
+SERIE_S2 = [
+    ("liso", "runs/swarm/P2R23_bolsao_s2"),
+    ("R1", "runs/rugosidade/R1pp_bolsao_s2"),
+    ("R2", "runs/rugosidade/R2_bolsao_s2"),
 ]
 RUIDO = ("runs/swarm/P2_fillerdonor", "runs/swarm/P2_t100")
 
@@ -101,6 +114,11 @@ def quadros(run):
         with h5py.File(f, "r") as h:
             out.append((float(h["solver_data"].attrs["t"]), f))
     return out
+
+
+def completo(run):
+    arq = os.path.join(run, "main_output", "main.info")
+    return os.path.exists(arq) and bool(json.load(open(arq)).get("completed"))
 
 
 def geometria(run):
@@ -136,7 +154,7 @@ def carrega(f):
     with h5py.File(f, "r") as h:
         a = h["particles"]["fluid"]["arrays"]
         d = {
-            k: np.asarray(a[k], float)
+            k: np.asarray(a[k], float) if k in a else np.empty(0)
             for k in (
                 "x",
                 "y",
@@ -148,6 +166,7 @@ def carrega(f):
                 "is_filler",
                 "cs",
                 "c_n",
+                "au_mar",
             )
         }
     return d
@@ -263,6 +282,12 @@ def mede_quadro(f, t, geo_proprio, geos_ctrl, liso):
     ur = (d["x"] * d["u"] + d["y"] * d["v"]) / np.maximum(r, 1e-12)
     out["n_lid"] = int(lid.sum())
     out["n_lid_ativo"] = int(np.sum(lid & (ur >= UR_ATIVO)))
+    iv = np.where(viva)[0]
+    if d["au_mar"].size == r.size and iv.size >= N_FRENTE:
+        frente = iv[np.argsort(r[iv])[-N_FRENTE:]]
+        out["mar_frente"] = float(np.median(d["au_mar"][frente]))
+    else:
+        out["mar_frente"] = np.nan
 
     # sombra quimica: geometria propria e, no liso, as geometrias de controle
     geos = geos_ctrl if liso else {"proprio": geo_proprio}
@@ -416,37 +441,40 @@ def fig_crescimento(DS, cores, out):
     salva(fig, out, "fig_serie_crescimento")
 
 
-def fig_dose(DS, cores, rui, out):
+def razoes(DS):
+    """Razao rodada/liso de raio, expansao e motor, e D_b medio, para UMA semente."""
     Rl, Vl = janela_r(*serie(DS[0], "r99"))
-    p95 = {}
+    ml = na_janela(DS[0], "mar_frente", JANELA_MOTOR)[0]
+    out = {}
     for D in DS:
-        lg = D["log"]
-        if "a_mar_bio_p95" in lg:
-            p95[D["nome"]] = float(np.median(lg["a_mar_bio_p95"][lg["t"] > 30]))
-    ml = p95.get(DS[0]["nome"], np.nan)
+        R, V = janela_r(*serie(D, "r99"))
+        out[D["nome"]] = (
+            R / Rl,
+            V / Vl,
+            na_janela(D, "mar_frente", JANELA_MOTOR)[0] / ml,
+            na_janela(D, "Db")[0],
+        )
+    return out
+
+
+def fig_dose(DS, cores, rui, out, DS2=None):
     # razao rodada/liso (o liso vale 1 por construcao): forma usual de dose-resposta em
-    # meio poroso, como v/v0 ou D_eff/D0 contra a porosidade
-    paineis = [
-        (
-            r"(a) raio $R_{99}/R_{99}^{\rm liso}$",
-            lambda D: janela_r(*serie(D, "r99"))[0] / Rl,
-            rui[0],
-        ),
-        (
-            r"(b) expansão $\dot R/\dot R^{\rm liso}$",
-            lambda D: janela_r(*serie(D, "r99"))[1] / Vl,
-            rui[1],
-        ),
-        (
-            r"(c) motor $a_{\rm mar}^{p95}/a_{\rm mar}^{p95,\rm liso}$",
-            lambda D: p95.get(D["nome"], np.nan) / ml,
-            None,
-        ),
-        (r"(d) $D_b$ médio, t ∈ [35, 50]", lambda D: na_janela(D, "Db")[0], None),
+    # meio poroso, como v/v0 ou D_eff/D0 contra a porosidade. Com DS2, cada razao e
+    # pareada pela semente (rodada e liso com a MESMA semente); o ponto e a media das
+    # duas sementes e a barra vai de uma a outra.
+    sem = [razoes(DS)] + ([razoes(DS2)] if DS2 else [])
+    titulos = [
+        r"(a) raio $R_{99}/R_{99}^{\rm liso}$",
+        r"(b) expansão $\dot R/\dot R^{\rm liso}$",
+        r"(c) $D_b$ médio, t ∈ [35, 50]",
     ]
-    erros = [None, None, None, lambda D: na_janela(D, "Db")[1]]
-    fig, ax = plt.subplots(1, 4, figsize=(9.8, 2.8), constrained_layout=True)
-    for a, (tit, f, banda), ferr in zip(ax, paineis, erros):
+    # o motor na frente (razao de |a_mar| ou de |grad c_s| nas vivas mais externas) saiu
+    # desta figura em 2026-12-15: a razao pareada discorda entre sementes em 10-40 pontos,
+    # contra ~2 do raio (CRITERIOS_RUGOSIDADE.md §21.7)
+    idx = [0, 1, 3]
+    bandas = [rui[0], rui[1], None] if DS2 is None else [None] * 3
+    fig, ax = plt.subplots(1, 3, figsize=(7.6, 2.8), constrained_layout=True)
+    for k, a, tit, banda in zip(idx, ax, titulos, bandas):
         if banda is not None:
             a.axhspan(1 - banda, 1 + banda, color="0.85", lw=0, label="ruído (P2 × P2)")
         for tipo, ls, mk in (("rede", "-", "o"), ("sorteado", "--", "s")):
@@ -454,14 +482,20 @@ def fig_dose(DS, cores, rui, out):
             if tipo == "sorteado" and len(sel) < 2:
                 continue
             xs = np.array([phi(D) for D in sel])
-            ys = np.array([f(D) for D in sel])
+            vals = np.array([[S[D["nome"]][k] for S in sem] for D in sel])
+            ys = vals.mean(1)
             o = np.argsort(xs)
             a.plot(xs[o], ys[o], ls, color="0.4", lw=0.8, zorder=1)
-            for D, x, y in zip(sel, xs, ys):
+            for D, x, y, v in zip(sel, xs, ys, vals):
+                err = None
+                if len(sem) > 1:
+                    err = [[y - v.min()], [v.max() - y]]
+                elif k == 3:
+                    err = na_janela(D, "Db")[1]
                 a.errorbar(
                     x,
                     y,
-                    ferr(D) if ferr else None,
+                    err,
                     fmt=mk,
                     color=estilo(D, cores)["color"],
                     ms=5,
@@ -479,11 +513,21 @@ def fig_dose(DS, cores, rui, out):
         a.set_xlabel(r"porosidade $\phi$")
         a.set_title(tit, loc="left", fontsize=8)
         a.invert_xaxis()
-    for a in ax[:3]:
+    for a in ax[:2]:
         lo, hi = a.get_ylim()
         a.set_ylim(min(lo, 0.78), max(hi, 1.03))
         a.axhline(1, color="0.6", lw=0.6, zorder=0)
-    ax[0].legend(loc="lower left")
+    if DS2 is None:
+        ax[0].legend(loc="lower left")
+    else:
+        ax[0].text(
+            0.03, 0.04, "barra: duas sementes,\nrazão pareada", transform=ax[0].transAxes,
+            fontsize=6.5, color="0.3",
+        )
+        for S, n in zip(sem, ("semente 1", "semente 2")):
+            print(f"  dose ({n}): " + "; ".join(
+                f"{nome} R {v[0]:.3f} V {v[1]:.3f} Db {v[3]:.3f}"
+                for nome, v in S.items()))
     salva(fig, out, "fig_serie_dose")
 
 
@@ -495,16 +539,14 @@ def fig_lideres(DS, cores, out):
         ax[0].plot(t[t > 0], v[t > 0], **st, ms=2.5, label=D["nome"])  # em t=0 u=0
         t, v = serie(D, "n_lid")
         ax[0].plot(t, v, color=st["color"], ls=":", lw=0.9, alpha=0.6)
-        lg = D["log"]
-        if "a_mar_bio_p95" in lg:
-            m = lg["t"] <= JANELA[1] + 0.5
-            v = ndi.uniform_filter1d(lg["a_mar_bio_p95"][m], 5)
-            ax[1].plot(lg["t"][m], v, color=st["color"], ls=st["ls"], label=D["nome"])
+        t, v = serie(D, "mar_frente")
+        ax[1].plot(t[t > 0], v[t > 0], **st, ms=2.5, label=D["nome"])
     ax[0].plot([], [], ":", color="0.4", lw=0.9, label="todas as vivas na frente")
     ax[0].set_title(r"(a) líderes que avançam ($r \geq 0.7R_{99}$, $u_r \geq 0.02$)", loc="left", fontsize=8)
-    ax[1].set_title("(b) motor a_mar_bio_p95 (média móvel)", loc="left")
+    ax[1].set_title(rf"(b) motor na frente ({N_FRENTE} vivas mais externas)", loc="left", fontsize=8)
     for a in ax:
         a.set_xlabel(r"$t$")
+    ax[1].set_ylabel(r"$|a_{\rm mar}|$ mediano")
     ax[0].legend(loc="upper right")
     salva(fig, out, "fig_serie_lideres")
 
@@ -558,11 +600,11 @@ def em_volta(F, raio=1.4, nth=37):
 
 
 def fig_quimica(DS, cores, out):
-    """Surfactante em volta do pilar medio (mesmos pilares no liso) e o halo."""
+    """Surfactante em volta do pilar medio (mesmos pilares no liso)."""
     liso, rug = DS[0], DS[1:]
-    linhas = [[f"a{i}", f"p{i}", "h"] for i in range(len(rug))]
+    linhas = [[f"a{i}", f"p{i}"] for i in range(len(rug))]
     fig, ax = plt.subplot_mosaic(
-        linhas, figsize=(10.0, 2.9 * len(rug)), constrained_layout=True
+        linhas, figsize=(7.0, 2.9 * len(rug)), constrained_layout=True
     )
     g = np.linspace(-W_PM, W_PM, N_PM)
     faixa = np.abs(g) <= 0.5
@@ -606,14 +648,6 @@ def fig_quimica(DS, cores, out):
         a.set_ylabel(r"$c_s$ / $c_s$ que chega do centro")
         a.set_title("corte pelo centro do pilar", loc="left", fontsize=8)
         a.legend(fontsize=6.5)
-    a = ax["h"]
-    for D in DS:
-        t, v = serie(D, "halo_L")
-        a.plot(t, v, **estilo(D, cores), ms=2.5, label=D["nome"])
-    a.set_xlabel(r"$t$")
-    a.set_ylabel(r"$L/R$")
-    a.set_title(r"halo de $c_s$: alcance fora da colônia", loc="left", fontsize=8)
-    a.legend()
     salva(fig, out, "fig_serie_quimica")
 
 
@@ -684,7 +718,7 @@ def fig_painel(DS, out, t_alvo=50.0, L=5.0, n=500):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="*", help="nome=caminho; o primeiro e o liso")
-    ap.add_argument("--out", default="plots")
+    ap.add_argument("--out", default=os.path.join(AQUI, "serie"))
     ap.add_argument("--refaz", action="store_true")
     a = ap.parse_args()
     lista = [tuple(s.split("=", 1)) for s in a.runs] if a.runs else SERIE
@@ -703,6 +737,14 @@ def main():
         mede_run(n, r, geos if i == 0 else {}, a.refaz)
         for i, (n, r) in enumerate(lista)
     ]
+    DS2 = None
+    if not a.runs and all(completo(r) for _, r in SERIE_S2):
+        print("segunda semente:")
+        geos2 = {n: geometria(r) for n, r in SERIE_S2[1:]}
+        DS2 = [
+            mede_run(n, r, geos2 if i == 0 else {}, a.refaz)
+            for i, (n, r) in enumerate(SERIE_S2)
+        ]
     rui = ruido()
     print(f"ruído entre realizações: R99 {100 * rui[0]:.1f}%, dR/dt {100 * rui[1]:.1f}%")
 
@@ -715,7 +757,7 @@ def main():
 
     os.makedirs(a.out, exist_ok=True)
     fig_crescimento(DS, cores, a.out)
-    fig_dose(DS, cores, rui, a.out)
+    fig_dose(DS, cores, rui, a.out, DS2)
     fig_lideres(DS, cores, a.out)
     fig_quimica(DS, cores, a.out)
     fig_painel(DS, a.out)

@@ -94,6 +94,9 @@ RASTRO_W_RAZAO = 0.0
 RASTRO_R_MIN = 0.7
 RASTRO_COS_FRENTE = 1.0
 RASTRO_SEG = True
+# > 0: o rastro converte tambem o limbo de BOLSAO — nao-filler em 0 < rho_b < 0.1 cujo peso
+# doador vem mais de RASTRO_BOLSAO de outro limbo (licao #110); o resto do limbo segue fora. 0.0 = anterior.
+RASTRO_BOLSAO = 0.7
 RASTRO_BAIA = 2.0
 RASTRO_BAIA_CHAMADA = False
 RASTRO_HIST = 10
@@ -1090,6 +1093,10 @@ class SwarmApp(Application):
             mov = cand[ok & (radial >= 0.5 * passo)]
             lider = np.concatenate([lider, mov])
         agar = np.where((~fil) & (rb <= 1e-12))[0]
+        bolsao = np.zeros(0, dtype=int)
+        if RASTRO_BOLSAO > 0.0:
+            bolsao = self._limbo_bolsao(fluid, rb, fil)
+            agar = np.concatenate([agar, bolsao])
         if len(lider) == 0 or len(agar) == 0:
             return
 
@@ -1112,7 +1119,9 @@ class SwarmApp(Application):
         tree = cKDTree(np.column_stack([fluid.x[agar], fluid.y[agar]]))
         if RASTRO_SEG:
             if RASTRO_BAIA > 0.0:
-                col = np.where(fil | (rb > 1e-12))[0]
+                eh_col = fil | (rb > 1e-12)
+                eh_col[bolsao] = False
+                col = np.where(eh_col)[0]
                 self._col_tree = (
                     cKDTree(np.column_stack([fluid.x[col], fluid.y[col]])),
                     col,
@@ -1128,9 +1137,11 @@ class SwarmApp(Application):
                 return
             alvo = np.fromiter(mae.keys(), dtype=int)
             origem = np.fromiter(mae.values(), dtype=int)
+            n_bolsao = int(np.count_nonzero(rb[alvo] > 1e-12))
             self._converte_rastro(fluid, alvo, origem, rb)
             print(
-                f"rastro t={solver.t:.1f}s: {len(alvo)} convertidas ({len(lider)} lideres)"
+                f"rastro t={solver.t:.1f}s: {len(alvo)} convertidas ({n_bolsao} de bolsao, "
+                f"{len(lider)} lideres)"
             )
             return
         viz = tree.query_ball_point(
@@ -1160,6 +1171,38 @@ class SwarmApp(Application):
         print(
             f"rastro t={solver.t:.1f}s: {len(alvo)} convertidas ({len(lider)} lideres)"
         )
+
+    def _limbo_bolsao(self, fluid, rb, fil):
+        limbo = np.where((~fil) & (rb > 1e-12) & (rb < 0.1))[0]
+        if len(limbo) == 0:
+            return limbo
+        don = np.where(rb > 1e-12)[0]
+        tree = cKDTree(np.column_stack([fluid.x[don], fluid.y[don]]))
+        h = H_FACTOR * dx
+        vol = fluid.m / fluid.rho
+        viz = tree.query_ball_point(
+            np.column_stack([fluid.x[limbo], fluid.y[limbo]]), 2.0 * h
+        )
+        sel = []
+        for i, nb in zip(limbo, viz):
+            j = don[np.asarray(nb, dtype=int)]
+            j = j[j != i]
+            if len(j) == 0:
+                continue
+            q = np.hypot(fluid.x[j] - fluid.x[i], fluid.y[j] - fluid.y[i]) / h
+            w = np.where(
+                q < 1.0,
+                1.0 - 1.5 * q**2 + 0.75 * q**3,
+                np.where(q < 2.0, 0.25 * (2.0 - q) ** 3, 0.0),
+            )
+            peso = vol[j] * rb[j] * w
+            tot = peso.sum()
+            if (
+                tot > 0.0
+                and peso[(~fil[j]) & (rb[j] < 0.1)].sum() > RASTRO_BOLSAO * tot
+            ):
+                sel.append(i)
+        return np.asarray(sel, dtype=int)
 
     def _converte_rastro(self, fluid, alvo, origem, rb):
         fluid.is_filler[alvo] = 1.0

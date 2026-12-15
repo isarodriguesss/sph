@@ -167,7 +167,7 @@ for nome, (x0, x1) in (("A", (3, 158)), ("C", (322, 476))):
     linha(f"PA14 painel {nome}", forma(m))
 
 # ---------------- runs ----------------
-if len(sys.argv) > 1:
+if __name__ == "__main__" and len(sys.argv) > 1:
     sys.path.insert(0, "plots")
     import fig_tese as FT
     from scipy.spatial import cKDTree

@@ -26,3 +26,6 @@ log.csv
 
 # Cache do plots/serie_rugosidade.py
 plots/_cache_serie/
+
+# Rodadas de simulacao: so locais (snapshots de codigo + HDF5, ~30 GB)
+runs/

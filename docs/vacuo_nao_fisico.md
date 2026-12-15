@@ -2,7 +2,7 @@
 
 > Consolidação da evidência. Baseline: `use_kgc=False`. Snapshot analisado:
 > `main_output/` (t≈50 s). Reprodutível por [`test_vacuo_nao_fisico.py`](../test_vacuo_nao_fisico.py)
-> e [`fig_vacuo_consolidado.py`](../plots/fig_vacuo_consolidado.py).
+> e `fig_vacuo_consolidado.py` (removido em 2026-12-15; recuperavel pelo git).
 
 ## A questão
 

@@ -1599,10 +1599,10 @@ pela semente** (rugoso / liso com a mesma semente), não o valor absoluto contra
 gradiente SPH do spline cúbico, só fonte `fluid`, porque `grad_cs` não é gravado nos quadros.)
 
 **Leitura.**
-1. **O único resultado de dose robusto é o raio:** −6% no R1 e −9% no R2, monotônico, nas duas
-   sementes. Substitui o item 1 da §21.6.
-2. **Expansão:** o R2 desacelera (−11% a −18%) nas duas sementes; no R1 a razão vai de 1.02 a 0.90,
-   ou seja **a expansão do R1 não é distinguível do liso**.
+1. **[Com duas sementes]** o único resultado de dose robusto era o raio (−6% no R1, −9% no R2).
+   **Atualizado em §21.8: com quatro sementes, raio E expansão saem do ruído nas duas doses.**
+2. **[Com duas sementes]** a expansão do R1 ia de 1.02 a 0.90 e não se distinguia do liso.
+   **Atualizado em §21.8.**
 3. **Motor na frente: sem resolução para separar doses.** Nenhuma das quatro métricas concorda entre
    sementes (variação de 10 a 40 pontos, contra ~2 do raio). Saiu da `fig_serie_dose`; o motor entra
    na tese como **mecanismo** (o pilar impermeável represa `c_s`, `fig_serie_quimica`), não como
@@ -1612,5 +1612,39 @@ gradiente SPH do spline cúbico, só fonte `fluid`, porque `grad_cs` não é gra
 5. **Contagem de escuras num quadro varia ~2× entre sementes** (R2: 94 / 199; liso: 34 / 70). Não
    usar como métrica de comparação entre doses.
 
-**Para o R3 (Λ = 16):** pré-registrar só raio e expansão, como razão pareada, e rodar as duas
-sementes desde o início.
+**Para o R3 (Λ = 16):** pré-registrar só raio e expansão, como razão pareada, e rodar as quatro
+sementes (§21.8) desde o início.
+
+### 21.8 Quatro sementes (2026-12-15)
+
+Rodadas as sementes 3 e 4 (`SEED` = 20260808 e 20260809) para liso, R1 e R2:
+`runs/swarm/P2R23_bolsao_s3`/`_s4`, `runs/rugosidade/R1pp_bolsao_s3`/`_s4`,
+`runs/rugosidade/R2_bolsao_s3`/`_s4` (cada um é o snapshot da semente 1 com só o `SEED` trocado).
+
+**Razão pareada por semente** (mesmas janelas da §21.7):
+
+| semente | R1 `R99` | R2 `R99` | R1 `dR/dt` | R2 `dR/dt` |
+|---|---:|---:|---:|---:|
+| 1 | 0.944 | 0.918 | 1.016 | 0.892 |
+| 2 | 0.931 | 0.897 | 0.897 | 0.818 |
+| 3 | 0.925 | 0.894 | 0.914 | 0.795 |
+| 4 | 0.949 | 0.893 | 0.898 | 0.796 |
+| **média** | **0.937** | **0.901** | **0.931** | **0.825** |
+| σ entre sementes (combinado R1, R2) | 0.011 | | 0.052 | |
+| faixa da média sob efeito nulo, ±2σ/√4 | ±0.011 | | ±0.052 | |
+
+**Critério:** efeito quando a MÉDIA das sementes fica fora de ±2σ/√n em volta de 1 — é a incerteza
+da média, não a de uma realização (a faixa ±2σ usada antes, com o ponto sendo a média, era larga
+demais por √n). O σ com 4 sementes ficou igual ao estimado com 2 (0.012 / 0.070 → 0.011 / 0.052).
+
+**Leitura.**
+1. **Raio:** −6.3% (R1) e −9.9% (R2), monotônico, ~6 e ~9 vezes a meia-faixa. Robusto.
+2. **Expansão:** −6.9% (R1) e −17.5% (R2), monotônico, fora do ruído nas duas doses. O R1 é o caso
+   justo: a média está fora da faixa, mas a semente 1 (1.016) sozinha fica dentro — o efeito do R1 na
+   expansão só aparece com a média sobre sementes.
+3. Com isso a resposta à dose é **monotônica em raio e expansão**, e o motor na frente segue sem
+   resolução (§21.7, item 3).
+
+Figura: `plots/serie/fig_serie_dose.png` — dois painéis, ponto = média das sementes, traço vertical =
+menor a maior semente, faixa cinza = ±2σ/√n; o script usa automaticamente as sementes extras que
+estiverem completas (`SERIES_EXTRA` em `plots/serie_rugosidade.py`).

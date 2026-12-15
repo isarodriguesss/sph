@@ -14,7 +14,7 @@ Cada figura responde a uma pergunta da tese; tres seguem figuras do artigo do pr
 (Fig. 3) e grandeza x porosidade em rede e em meio sorteado (Fig. 7 dir.).
 
   fig_serie_crescimento  area contra t; area contra raio de giro (log-log)
-  fig_serie_dose         raio e expansao relativos ao liso (pareados pela semente), e D_b, contra a porosidade
+  fig_serie_dose         raio e expansao relativos ao liso (pareados pela semente) contra a porosidade
   fig_serie_lideres      numero de lideres e motor contra t
   fig_serie_quimica      c_s em volta do pilar e no corte pelo centro, contra o liso
   fig_serie_painel       colonias em t=50 lado a lado, particulas sobre o nutriente (Fig. 3)
@@ -82,12 +82,10 @@ SERIE = [
     ("R1", "runs/rugosidade/R1pp_bolsao"),
     ("R2", "runs/rugosidade/R2_bolsao"),
 ]
-# segunda semente (SEED = 20260807), mesma ordem e mesmos nomes da SERIE: com ela a
-# fig_serie_dose plota a razao PAREADA pela semente e a dispersao entre as duas como barra
-SERIE_S2 = [
-    ("liso", "runs/swarm/P2R23_bolsao_s2"),
-    ("R1", "runs/rugosidade/R1pp_bolsao_s2"),
-    ("R2", "runs/rugosidade/R2_bolsao_s2"),
+# sementes adicionais (SEED = 20260807, 08, 09), mesma ordem e nomes da SERIE: com elas a
+# fig_serie_dose plota a razao PAREADA pela semente, media sobre as sementes completas
+SERIES_EXTRA = [
+    [(n, r + f"_s{k}") for n, r in SERIE] for k in (2, 3, 4)
 ]
 RUIDO = ("runs/swarm/P2_fillerdonor", "runs/swarm/P2_t100")
 
@@ -457,77 +455,74 @@ def razoes(DS):
     return out
 
 
-def fig_dose(DS, cores, rui, out, DS2=None):
-    # razao rodada/liso (o liso vale 1 por construcao): forma usual de dose-resposta em
-    # meio poroso, como v/v0 ou D_eff/D0 contra a porosidade. Com DS2, cada razao e
-    # pareada pela semente (rodada e liso com a MESMA semente); o ponto e a media das
-    # duas sementes e a barra vai de uma a outra.
-    sem = [razoes(DS)] + ([razoes(DS2)] if DS2 else [])
+def fig_dose(DS, cores, rui, out, extras=()):
+    # razao rodada/liso, pareada pela semente (rodada e liso com a MESMA semente). Ponto =
+    # media sobre as n sementes; traco vertical fino = menor a maior semente; faixa cinza =
+    # +-2 sigma/sqrt(n) em volta de 1 (incerteza da MEDIA sob efeito nulo), sigma = desvio
+    # entre sementes combinado das doses rugosas; o veredito (media fora ou dentro da faixa)
+    # vai so para o terminal. D_b e o motor na frente sairam (CRITERIOS_RUGOSIDADE.md §21.7).
+    if not extras:
+        return fig_dose_uma_semente(DS, cores, rui, out)
+    sem = [razoes(DS)] + [razoes(E) for E in extras]
+    n = len(sem)
+    titulos = [r"(a) raio $R_{99}/R_{99}^{\rm liso}$", r"(b) expansão $\dot R/\dot R^{\rm liso}$"]
+    rug = [D for D in DS[1:] if D["geo"]["tipo"] == "rede"]
+    ordem = [DS[0]] + rug
+    xs = np.array([phi(D) for D in ordem])
+    fig, ax = plt.subplots(1, 2, figsize=(6.0, 2.8), constrained_layout=True, sharey=True)
+    for k, a, tit in zip([0, 1], ax, titulos):
+        V = np.array([[S[D["nome"]][k] for S in sem] for D in rug])
+        sig = float(np.sqrt(np.mean(np.var(V, axis=1, ddof=1))))
+        meia = 2 * sig / np.sqrt(n)
+        a.axhspan(1 - meia, 1 + meia, color="0.9", lw=0, zorder=0)
+        a.axhline(1, color="0.6", lw=0.6, zorder=0)
+        vals = np.array([[S[D["nome"]][k] for S in sem] for D in ordem])
+        a.plot(xs, vals.mean(1), "-", color="0.5", lw=0.8, zorder=1)
+        for D, x, v in zip(ordem, xs, vals):
+            c = estilo(D, cores)["color"]
+            m = v.mean()
+            a.vlines(x, v.min(), v.max(), color=c, lw=1.0, zorder=2)
+            cheio = D["geo"] is None or abs(m - 1) > meia
+            a.plot(x, m, "o", color=c, ms=6, mew=1.4, zorder=3)
+            a.annotate(D["nome"], (x, m), xytext=(7, 0), textcoords="offset points",
+                       fontsize=7, va="center")
+            if D["geo"] is not None:
+                print(f"  {tit} {D['nome']}: media {m:.3f} ({100 * (m - 1):+.1f}%), "
+                      f"faixa +-{meia:.3f} -> {'efeito' if cheio else 'no ruido'}")
+        a.set_xlabel(r"porosidade $\phi$")
+        a.set_title(tit, loc="left", fontsize=8)
+        a.invert_xaxis()
+        a.set_xlim(1.03, min(xs) - 0.08)
+        print(f"  {tit}: n = {n} sementes, sigma = {sig:.4f}")
+    ax[0].set_ylim(0.78, 1.16)
+    salva(fig, out, "fig_serie_dose")
+
+
+def fig_dose_uma_semente(DS, cores, rui, out):
+    sem = razoes(DS)
     titulos = [
         r"(a) raio $R_{99}/R_{99}^{\rm liso}$",
         r"(b) expansão $\dot R/\dot R^{\rm liso}$",
         r"(c) $D_b$ médio, t ∈ [35, 50]",
     ]
-    # o motor na frente (razao de |a_mar| ou de |grad c_s| nas vivas mais externas) saiu
-    # desta figura em 2026-12-15: a razao pareada discorda entre sementes em 10-40 pontos,
-    # contra ~2 do raio (CRITERIOS_RUGOSIDADE.md §21.7)
-    idx = [0, 1, 3]
-    bandas = [rui[0], rui[1], None] if DS2 is None else [None] * 3
     fig, ax = plt.subplots(1, 3, figsize=(7.6, 2.8), constrained_layout=True)
-    for k, a, tit, banda in zip(idx, ax, titulos, bandas):
+    for k, a, tit, banda in zip([0, 1, 3], ax, titulos, [rui[0], rui[1], None]):
         if banda is not None:
             a.axhspan(1 - banda, 1 + banda, color="0.85", lw=0, label="ruído (P2 × P2)")
-        for tipo, ls, mk in (("rede", "-", "o"), ("sorteado", "--", "s")):
-            sel = [D for D in DS if D["geo"] is None or D["geo"]["tipo"] == tipo]
-            if tipo == "sorteado" and len(sel) < 2:
-                continue
-            xs = np.array([phi(D) for D in sel])
-            vals = np.array([[S[D["nome"]][k] for S in sem] for D in sel])
-            ys = vals.mean(1)
-            o = np.argsort(xs)
-            a.plot(xs[o], ys[o], ls, color="0.4", lw=0.8, zorder=1)
-            for D, x, y, v in zip(sel, xs, ys, vals):
-                err = None
-                if len(sem) > 1:
-                    err = [[y - v.min()], [v.max() - y]]
-                elif k == 3:
-                    err = na_janela(D, "Db")[1]
-                a.errorbar(
-                    x,
-                    y,
-                    err,
-                    fmt=mk,
-                    color=estilo(D, cores)["color"],
-                    ms=5,
-                    capsize=2,
-                    zorder=2,
-                    mfc="none" if tipo == "sorteado" else None,
-                )
-                a.annotate(
-                    D["nome"],
-                    (x, y),
-                    xytext=(3, 3),
-                    textcoords="offset points",
-                    fontsize=6.5,
-                )
+            a.axhline(1, color="0.6", lw=0.6, zorder=0)
+        xs = np.array([phi(D) for D in DS])
+        ys = np.array([sem[D["nome"]][k] for D in DS])
+        o = np.argsort(xs)
+        a.plot(xs[o], ys[o], "-", color="0.4", lw=0.8, zorder=1)
+        for D, x, y in zip(DS, xs, ys):
+            err = na_janela(D, "Db")[1] if k == 3 else None
+            a.errorbar(x, y, err, fmt="o", color=estilo(D, cores)["color"], ms=5, capsize=2)
+            a.annotate(D["nome"], (x, y), xytext=(3, 3), textcoords="offset points",
+                       fontsize=6.5)
         a.set_xlabel(r"porosidade $\phi$")
         a.set_title(tit, loc="left", fontsize=8)
         a.invert_xaxis()
-    for a in ax[:2]:
-        lo, hi = a.get_ylim()
-        a.set_ylim(min(lo, 0.78), max(hi, 1.03))
-        a.axhline(1, color="0.6", lw=0.6, zorder=0)
-    if DS2 is None:
-        ax[0].legend(loc="lower left")
-    else:
-        ax[0].text(
-            0.03, 0.04, "barra: duas sementes,\nrazão pareada", transform=ax[0].transAxes,
-            fontsize=6.5, color="0.3",
-        )
-        for S, n in zip(sem, ("semente 1", "semente 2")):
-            print(f"  dose ({n}): " + "; ".join(
-                f"{nome} R {v[0]:.3f} V {v[1]:.3f} Db {v[3]:.3f}"
-                for nome, v in S.items()))
+    ax[0].legend(loc="lower left")
     salva(fig, out, "fig_serie_dose")
 
 
@@ -737,14 +732,16 @@ def main():
         mede_run(n, r, geos if i == 0 else {}, a.refaz)
         for i, (n, r) in enumerate(lista)
     ]
-    DS2 = None
-    if not a.runs and all(completo(r) for _, r in SERIE_S2):
-        print("segunda semente:")
-        geos2 = {n: geometria(r) for n, r in SERIE_S2[1:]}
-        DS2 = [
-            mede_run(n, r, geos2 if i == 0 else {}, a.refaz)
-            for i, (n, r) in enumerate(SERIE_S2)
-        ]
+    extras = []
+    if not a.runs:
+        for lista_k in SERIES_EXTRA:
+            if not all(completo(r) for _, r in lista_k):
+                continue
+            print(f"semente extra: {lista_k[0][1]}")
+            geos_k = {n: geometria(r) for n, r in lista_k[1:]}
+            extras.append(
+                [mede_run(n, r, geos_k if i == 0 else {}, a.refaz) for i, (n, r) in enumerate(lista_k)]
+            )
     rui = ruido()
     print(f"ruído entre realizações: R99 {100 * rui[0]:.1f}%, dR/dt {100 * rui[1]:.1f}%")
 
@@ -757,7 +754,7 @@ def main():
 
     os.makedirs(a.out, exist_ok=True)
     fig_crescimento(DS, cores, a.out)
-    fig_dose(DS, cores, rui, a.out, DS2)
+    fig_dose(DS, cores, rui, a.out, extras)
     fig_lideres(DS, cores, a.out)
     fig_quimica(DS, cores, a.out)
     fig_painel(DS, a.out)

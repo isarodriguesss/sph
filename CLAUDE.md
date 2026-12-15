@@ -2743,8 +2743,10 @@ Calibracao pos-Passes A-I.7. **MARCO I.7:** Transicao blob→dendritico confirma
     20260807; os runs sao seriais, entao trocar threads NAO gera realizacao — sai bit-a-bit igual)
     e o R2 com bolsao, a razao pareada do motor na frente discorda entre sementes em 10-40 pontos
     (`|a_mar|` 20 vivas: R1 0.79/0.72, R2 0.85/0.71) e a de `|grad c_s|` no R2 fica em 0.93-1.04,
-    sem a queda para 0.58. **O motor na frente nao separa doses** e saiu da `fig_serie_dose`; o
-    unico resultado de dose robusto e o raio (razao pareada R1 0.94/0.93, R2 0.92/0.90).
+    sem a queda para 0.58. **O motor na frente nao separa doses** e saiu da `fig_serie_dose`.
+    Com QUATRO sementes (§21.8, `SEED` 20260806-09) raio e expansao saem do ruido nas duas doses,
+    monotonicos: razao pareada media `R99` R1 0.937 / R2 0.901 e `dR/dt` R1 0.931 / R2 0.825,
+    contra faixa de ruido da media de +-0.011 e +-0.052 (+-2 sigma/sqrt(4)).
 
     **Consequencia:** no rugoso o limbo auto-diluido era o freio do laco filler-doador -> recruta ->
     `c_s` -> gate (#90). Corrigir o alvo sem outro freio troca 3% de escuras velhas por 16% de

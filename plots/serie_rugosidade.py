@@ -651,7 +651,7 @@ def fig_quimica(DS, cores, out):
     salva(fig, out, "fig_serie_quimica")
 
 
-def fig_painel(DS, out, t_alvo=50.0, L=5.0, n=500):
+def fig_painel(DS, out, t_alvo=50.0, L=5.0, n=500, nome="fig_serie_painel"):
     """Fig. 3 do artigo: particulas da colonia sobre o campo de nutriente, pilares em cinza.
 
     Fundo = nutriente `c_n` (verde = intacto, claro = consumido), como o verde do artigo.
@@ -712,7 +712,7 @@ def fig_painel(DS, out, t_alvo=50.0, L=5.0, n=500):
     cb = fig.colorbar(sc, ax=ax, shrink=0.8, pad=0.01)
     cb.set_label(r"$\rho_b$ da partícula")
     fig.suptitle(f"t = {t:.0f}; fundo: nutriente $c_n$ (verde = intacto)", fontsize=8)
-    salva(fig, out, "fig_serie_painel")
+    salva(fig, out, nome)
 
 
 def main():

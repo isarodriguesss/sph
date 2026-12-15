@@ -136,6 +136,15 @@ PILAR_ROT = 0.0  # rotacao da rede, em graus
 # SEPARADA do SEED do inoculo, para permitir "mesmo inoculo, meio diferente" e vice-versa.
 PILAR_JITTER = 0.0
 PILAR_SEED = 20261006
+# pass-l-aprovado: variantes de disposicao (pedido da usuaria, 2026-12-15).
+# PILAR_MODO "rede" = rede triangular (anterior, BIT-A-BIT). "aleatorio" = o MESMO numero de
+# centros da rede, sorteados uniformemente no dominio com PILAR_SEED, rejeitando sobreposicao,
+# saida do dominio e a zona de exclusao (mesmas regras do jitter): mesma contagem e phi, sem
+# ordem nenhuma. PILAR_DESLOC desloca a rede inteira (fracao de Lambda em x e y) ANTES do
+# corte; com PILAR_R_EXCL = 0 e PILAR_DESLOC = (0.5, 0.5/sqrt(3)) o inoculo cai no centro de
+# um triangulo da rede, a Lambda/sqrt(3) dos tres pilares vizinhos, sem remover nenhum.
+PILAR_MODO = "rede"
+PILAR_DESLOC = (0.0, 0.0)
 PILAR_K = (
     0.005  # forca de contato (Monaghan & Kajtar 2009); calibrada no plano, secao 4
 )
@@ -460,6 +469,28 @@ class SwarmApp(Application):
         )
         return pos[:, 0], pos[:, 1]
 
+    def _sorteia(self, n, rp):
+        """n centros uniformes no dominio, com as regras de validade do jitter. Preserva N."""
+        rng = np.random.default_rng(PILAR_SEED)
+        borda = 2.0 * dx
+        lo_x, hi_x = x_min_domain + rp + borda, x_max_domain - rp - borda
+        lo_y, hi_y = y_min_domain + rp + borda, y_max_domain - rp - borda
+        pos = []
+        tent = 0
+        while len(pos) < n:
+            tent += 1
+            if tent > 200 * n:
+                raise RuntimeError(f"pilares aleatorios: so {len(pos)} de {n} posicoes validas")
+            p = np.array([rng.uniform(lo_x, hi_x), rng.uniform(lo_y, hi_y)])
+            if np.hypot(*p) < PILAR_R_EXCL:
+                continue
+            if pos and np.min(np.hypot(*(np.asarray(pos) - p).T)) < 2.0 * rp:
+                continue
+            pos.append(p)
+        pos = np.asarray(pos)
+        print(f"pilares: {n} centros sorteados (semente {PILAR_SEED}), {tent} tentativas")
+        return pos[:, 0], pos[:, 1]
+
     def _gargantas(self, cx, cy, rp):
         """Distribuicao de pesos de aresta do grafo de Delaunay (nó = pilar, aresta = garganta),
         em dx. E a DOSE no caso desordenado, onde `lambda` perde sentido."""
@@ -501,6 +532,9 @@ class SwarmApp(Application):
             cx * np.cos(ang) - cy * np.sin(ang),
             cx * np.sin(ang) + cy * np.cos(ang),
         )
+        if PILAR_DESLOC != (0.0, 0.0):
+            cx = cx + PILAR_DESLOC[0] * lam
+            cy = cy + PILAR_DESLOC[1] * lam
         borda = 2.0 * dx
         dentro_dom = (
             (cx > x_min_domain + rp + borda)
@@ -512,6 +546,8 @@ class SwarmApp(Application):
         cx, cy = cx[dentro_dom & fora_inoculo], cy[dentro_dom & fora_inoculo]
         if PILAR_JITTER > 0.0:
             cx, cy = self._desordena(cx, cy, lam, rp)
+        if PILAR_MODO == "aleatorio":
+            cx, cy = self._sorteia(len(cx), rp)
 
         anel = PILAR_CONTORNO == "anel"
         r_dens = PILAR_DENS_R * dx if anel else rp
@@ -568,7 +604,9 @@ class SwarmApp(Application):
                     "r_exclusao": PILAR_R_EXCL,
                     "n_particulas": int(len(idx)),
                     "jitter": PILAR_JITTER,
-                    "semente": PILAR_SEED if PILAR_JITTER > 0.0 else None,
+                    "modo": PILAR_MODO,
+                    "deslocamento_lambda": list(PILAR_DESLOC),
+                    "semente": PILAR_SEED if (PILAR_JITTER > 0.0 or PILAR_MODO == "aleatorio") else None,
                     "gargantas_dx": self._gargantas(cx, cy, rp),
                     "contorno": PILAR_CONTORNO,
                     "hw_dx": PILAR_HW,

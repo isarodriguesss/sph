@@ -145,6 +145,11 @@ PILAR_SEED = 20261006
 # um triangulo da rede, a Lambda/sqrt(3) dos tres pilares vizinhos, sem remover nenhum.
 PILAR_MODO = "rede"
 PILAR_DESLOC = (0.0, 0.0)
+# pass-l-aprovado: com PILAR_LIVRA_INOCULO, remove so os pilares cujo disco de exclusao do
+# fluido (PILAR_FLUIDO_R) alcanca uma particula do inoculo com rho_b >= 0.1 (a colonia, §2.2):
+# "nao ha pilar onde as celulas foram depositadas". Substitui o raio fixo PILAR_R_EXCL na rede
+# centrada; com Lambda = 28 nao remove nenhum pilar.
+PILAR_LIVRA_INOCULO = False
 PILAR_K = (
     0.005  # forca de contato (Monaghan & Kajtar 2009); calibrada no plano, secao 4
 )
@@ -552,6 +557,21 @@ class SwarmApp(Application):
         anel = PILAR_CONTORNO == "anel"
         r_dens = PILAR_DENS_R * dx if anel else rp
         r_fluido = PILAR_FLUIDO_R * dx if anel else rp
+        n_livrados = 0
+        if PILAR_LIVRA_INOCULO:
+            col = fluid.rho_b_grown >= 0.1
+            toca = np.array(
+                [
+                    len(q) > 0
+                    for q in cKDTree(np.column_stack([fluid.x[col], fluid.y[col]])).query_ball_point(
+                        np.column_stack([cx, cy]), r_fluido
+                    )
+                ],
+                dtype=bool,
+            )
+            n_livrados = int(toca.sum())
+            cx, cy = cx[~toca], cy[~toca]
+            print(f"pilares: {n_livrados} removidos por tocar o inoculo (rho_b >= 0.1)")
 
         def dentro(r):
             q = tree.query_ball_point(np.column_stack([cx, cy]), r)
@@ -606,6 +626,8 @@ class SwarmApp(Application):
                     "jitter": PILAR_JITTER,
                     "modo": PILAR_MODO,
                     "deslocamento_lambda": list(PILAR_DESLOC),
+                    "livra_inoculo": PILAR_LIVRA_INOCULO,
+                    "n_livrados": n_livrados,
                     "semente": PILAR_SEED if (PILAR_JITTER > 0.0 or PILAR_MODO == "aleatorio") else None,
                     "gargantas_dx": self._gargantas(cx, cy, rp),
                     "contorno": PILAR_CONTORNO,

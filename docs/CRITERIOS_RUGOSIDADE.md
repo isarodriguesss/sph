@@ -1753,7 +1753,7 @@ colonização corrige o ágar engolido (lições #58/#59) e não tem base bioló
 painel do R2. Teste de robustez em andamento (§21.11): a série inteira sem colonização (`k_col` = 0),
 para ver se a dose de raio e expansão depende do recrutamento.
 
-### 21.11 Teste sem colonização (`k_col` = 0) — EM ANDAMENTO (2026-12-16)
+### 21.11 Teste sem colonização (`k_col` = 0) — RESULTADO MISTO (2026-12-16)
 
 Rodadas: `runs/swarm/P2R23_bolsao[_sN]_wendland_semcol`, `runs/rugosidade/R1a_bolsao[_sN]_wendland_semcol`
 e `runs/rugosidade/R2a_bolsao[_sN]_wendland_semcol`, cada uma igual ao baseline com só `k_col` = 0.
@@ -1761,3 +1761,30 @@ A morfologia sem colonização é outra (braços mais soltos, lição #88), ent�
 RAZÃO pareada rugoso/liso. Leitura pré-registrada: se a dose de `R99` e `dR/dt` ficar dentro da faixa
 de ruído da §21.9 (±0.012 / ±0.014) do valor com colonização, o resultado principal não depende do
 termo; se mudar mais que isso, a dose passa a ser reportada com essa dependência declarada.
+
+**Resultado (4 sementes, mesmas janelas da §21.7):**
+
+| | `R99` com colonização | `R99` sem | `dR/dt` com | `dR/dt` sem |
+|---|---|---|---|---|
+| R1 | 0.925 / 0.920 / 0.920 / 0.939 → **0.926 ± 0.009** | 0.932 / 0.922 / 0.925 / 0.817 → **0.899 ± 0.055** | 0.899 ± 0.016 | 0.858 ± 0.115 |
+| R2 | 0.867 / 0.888 / 0.865 / 0.894 → **0.879 ± 0.015** | 0.853 / 0.966 / 0.878 / 0.909 → **0.901 ± 0.049** | 0.813 ± 0.011 | 0.867 ± 0.133 |
+
+(± = desvio entre sementes.) Pelo critério pré-registrado a dose DEPENDE do termo: as médias mudam
+0.022–0.027 no raio e 0.041–0.054 na expansão, acima de ±0.012 / ±0.014. A leitura correta é mais
+estreita:
+
+1. **Robusto:** a rugosidade freia a colônia sem colonização também. Razão de `R99` abaixo de 1 nos 8
+   pares, redução média de ~10%. O liso sem colonização é estável entre sementes (`R99` na janela
+   3.37–3.48, `dR/dt` 0.074–0.084), quase igual ao liso com colonização; a diferença vem das rugosas.
+2. **Não robusto:** a ORDEM R1 > R2 some na média do raio (0.899 x 0.901) e a dispersão entre sementes
+   sobe 3–10× (destoam o R1 s4, 0.817 / 0.694, e o R2 s2, 0.966 / 1.043). Com essa dispersão a faixa da
+   média sem colonização é ~±0.05 / ±0.12: larga demais para separar as doses. O teste não mostra que a
+   dose muda; mostra que sem o termo ela não é separável com 4 sementes.
+3. **Pista do mecanismo:** sem colonização as rugosas perdem bem mais material que o liso (colônia em
+   t=50: liso 8.9–10.1 mil partículas, rugosas 5.7–7.8 mil, contra 7.3–9.1 mil com colonização). Nas
+   rugosas o termo também segura material, e isso estabiliza o resultado entre sementes.
+
+**Consequência para a tese:** a frenagem pela rugosidade é resultado do modelo com ou sem o termo; a
+magnitude e a ordenação da dose R1/R2 devem ser apresentadas com a colonização declarada como parte
+do modelo (§21.10). Em andamento: sementes 5–8 sem colonização, para ver se a ordem R1 > R2 reaparece
+com a faixa mais estreita.

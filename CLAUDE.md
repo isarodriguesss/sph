@@ -637,8 +637,8 @@ conda install mpi4py -c conda-forge
 >
 > **`runs/` E SO LOCAL (2026-12-15, decisao da usuaria):** o diretorio inteiro esta no `.gitignore`
 > e saiu do indice do git (os snapshots de `main.py`/`src/` de cada rodada continuam no disco, nao no
-> repositorio). As figuras de `plots/serie_rugosidade.py` sao gravadas em `plots/serie/`, e o R1''
-> (`runs/rugosidade/R1pp_bolsao`) aparece nelas so como **R1**.
+> repositorio). As figuras de `plots/serie_rugosidade.py` sao gravadas em `plots/serie/`
+> e, desde 2026-12-16, mostram so a serie do baseline (liso, `R1a`, `R2a`, Wendland, §7).
 
 **Entry point:** [main.py](main.py) — parametros fisicos como globais (baseline P2), `SwarmApp(Application)` cria particulas, scheme e solver. O `post_step` faz tres coisas, nesta ordem: registra o `log.csv` a cada `print_freq` ([main.py:350](main.py#L350) `_registra`), insere filler no vacuo estrutural (`_insere_vacuo`, C3.4) e deposita o rastro do wake (`_deposita_rastro`).
 
@@ -679,6 +679,27 @@ conda install mpi4py -c conda-forge
 ---
 
 ## 7. Parametros Calibrados (branch `ram-8827-v1`)
+
+> **BASELINE = P2R23 + `RASTRO_BOLSAO` com kernel WENDLAND C2, e na rugosidade so o pilar do
+> inoculo removido (2026-12-16, decisao da usuaria — `docs/CRITERIOS_RUGOSIDADE.md` §21.9).**
+> `main.py` e `src/` estao BIT-A-BIT iguais ao snapshot de `runs/rugosidade/R1a_bolsao_wendland`;
+> com `use_pilares = False` reproduzem `runs/swarm/P2R23_bolsao_wendland` (64 arrays, iteracoes 200
+> e 400). Mudou em relacao ao baseline anterior: `KERNEL = "wendland_c2"`, `H_FACTOR = 1.92`,
+> `PILAR_R_EXCL = 0`, `PILAR_LIVRA_INOCULO = True`, `PILAR_DESLOC = (0, 0)`. Nenhum parametro fisico
+> mudou. **O mesmo `main.py` serve ao liso: toda rodada lisa nova usa Wendland**, e isso substitui a
+> decisao de manter o cubico (licao #89). Motivo: a cascata de pareamento do cubico contaminava a
+> comparacao pareada rugoso x liso (atingia o liso em todas as sementes); com Wendland o liso chega
+> ao mesmo raio (`R99` 4.06 x 4.07) e a faixa de ruido da expansao cai de +-0.052 para +-0.014.
+> Serie de referencia (4 sementes, `SEED` 20260806-09): liso `P2R23_bolsao[_sN]_wendland`, R1
+> `R1a_bolsao[_sN]_wendland`, R2 `R2a_bolsao[_sN]_wendland`. Dose: `R99` R1 0.926 / R2 0.879,
+> `dR/dt` R1 0.899 / R2 0.813, todos fora do ruido.
+>
+> **RODADAS APAGADAS (2026-12-16, disco cheio, decisao da usuaria):** 72 rodadas do liso das series
+> encerradas (A, B, C, D, E menos E5/E11, F, H, I, M, OSM, P1-P22, R0-R2 do liso, S, V, C4_t100) e
+> 6 antigas da rugosidade (`R1_lambda28`, `R1p_lambda28_anel`, `R1pp_lambda28_anel_shift`,
+> `R2_lambda20`, `V1_pilares`, `R1pp_doador_REPROVADO`). As licoes que as citam continuam valendo
+> como registro; os dados nao existem mais. Ficaram a serie P2R, P2_fillerdonor, P2_t100, P2W_t100,
+> C4, E5, E11_t100, os `_verif_*` e os `*_REPROVADO` do liso.
 
 > **LIMPEZA DE CODIGO (2026-09-14, pedido da usuaria).** O codigo passou a conter SO o baseline
 > P2 (+ o parametro `KERNEL`/`H_FACTOR` do teste P2W). `main.py` 1965 -> ~660 linhas,
@@ -2747,6 +2768,11 @@ Calibracao pos-Passes A-I.7. **MARCO I.7:** Transicao blob→dendritico confirma
     Com QUATRO sementes (§21.8, `SEED` 20260806-09) raio e expansao saem do ruido nas duas doses,
     monotonicos: razao pareada media `R99` R1 0.937 / R2 0.901 e `dR/dt` R1 0.931 / R2 0.825,
     contra faixa de ruido da media de +-0.011 e +-0.052 (+-2 sigma/sqrt(4)).
+    **Baseline Wendland (2026-12-16, §21.9):** com o kernel novo e so o pilar do inoculo removido,
+    a dose fica em `R99` R1 0.926 / R2 0.879 e `dR/dt` R1 0.899 / R2 0.813 (faixa +-0.012 /
+    +-0.014). As escuras continuam no R2 (2.1-4.9% do painel, 70-80% a menos de 4 dx de um pilar)
+    e existem com os dois kernels: o mecanismo e o represamento de `c_s` pelo pilar somado ao gate
+    absoluto da colonizacao, nao o kernel.
 
     **Consequencia:** no rugoso o limbo auto-diluido era o freio do laco filler-doador -> recruta ->
     `c_s` -> gate (#90). Corrigir o alvo sem outro freio troca 3% de escuras velhas por 16% de
@@ -4084,6 +4110,9 @@ Calibracao pos-Passes A-I.7. **MARCO I.7:** Transicao blob→dendritico confirma
     0.63 (t=50) -> 0.48 (t=100), contra 0.70 -> 0.64 do E11. E o defeito fisico do P2
     (recrutamento crescente), nao numerico. Agar limpo nas baias 71% contra 76-78% do P2.
 
+    **SUBSTITUIDO em 2026-12-16 (§7, CRITERIOS_RUGOSIDADE §21.9): o baseline passou a usar
+    Wendland C2**, porque a cascata contaminava a comparacao pareada da serie de rugosidade.
+    Decisao original, mantida como registro:
     **DECISAO DA USUARIA (2026-09-14): o baseline MANTEM o kernel cubico** (`KERNEL="cubic"`,
     `H_FACTOR=1.8`). O parametro fica no codigo; o P2 segue com janela util t ≲ 75 — **o P2R23, com o rastro, so t ≲ 60** (correcao dentro da licao #88).
 

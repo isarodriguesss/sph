@@ -1648,3 +1648,68 @@ demais por √n). O σ com 4 sementes ficou igual ao estimado com 2 (0.012 / 0.0
 Figura: `plots/serie/fig_serie_dose.png` — dois painéis, ponto = média das sementes, traço vertical =
 menor a maior semente, faixa cinza = ±2σ/√n; o script usa automaticamente as sementes extras que
 estiverem completas (`SERIES_EXTRA` em `plots/serie_rugosidade.py`).
+
+### 21.9 BASELINE DA SÉRIE — Wendland e só o pilar do inóculo removido (2026-12-16, decisão da usuária)
+
+**O que mudou em relação à §21.8.** Duas coisas, ambas aplicadas ao liso E às rugosas:
+
+1. **Kernel Wendland C2** (`KERNEL = "wendland_c2"`, `H_FACTOR = 1.92`) no lugar do spline cúbico.
+   O cúbico tem a cascata de pareamento (§13, lições #88/#89), e ela contaminava a comparação
+   PAREADA: atingia o liso em todas as sementes e o R1 centrado na semente 2 (razão de expansão
+   0.745, contra 0.88–1.01 nas outras). Com Wendland a cascata some (o `P2R23W_t100` chega a t=100)
+   e o liso de referência fica igual em raio (`R99` 4.06 contra 4.07 do cúbico, semente 1, t=50).
+2. **Critério de remoção dos pilares:** rede sem deslocamento (`PILAR_DESLOC = (0, 0)`), sem raio de
+   exclusão (`PILAR_R_EXCL = 0`), e removidos só os pilares cujo disco de exclusão do fluido alcança
+   uma partícula do inóculo com `rho_b >= 0.1` (`PILAR_LIVRA_INOCULO = True`). Nas duas doses sai só
+   o pilar central. No **R1** o vizinho mais próximo está a 1.51, fora do raio antigo de 1.2, então o
+   R1 deste baseline é **bit a bit idêntico** ao R1 com exclusão (`R1pp_bolsao_wendland`: centros dos
+   pilares e posições finais iguais nas 4 sementes). No **R2** o anel de 6 pilares a 1.08, que a
+   exclusão de 1.2 removia, fica (186 pilares, contra 180 com exclusão).
+
+**Rodadas** (4 sementes, `SEED` 20260806–09; o sufixo `_sN` vem antes de `_wendland`):
+`runs/swarm/P2R23_bolsao[_sN]_wendland`, `runs/rugosidade/R1a_bolsao[_sN]_wendland`,
+`runs/rugosidade/R2a_bolsao[_sN]_wendland`. `main.py` e `src/` estão bit a bit iguais ao snapshot do
+`R1a_bolsao_wendland`; com `use_pilares = False` reproduzem o `P2R23_bolsao_wendland` (64 arrays,
+iterações 200 e 400).
+
+**Razão pareada por semente** (mesmas janelas da §21.7):
+
+| semente | R1 `R99` | R2 `R99` | R1 `dR/dt` | R2 `dR/dt` |
+|---|---:|---:|---:|---:|
+| 1 | 0.925 | 0.867 | 0.922 | 0.798 |
+| 2 | 0.920 | 0.888 | 0.885 | 0.809 |
+| 3 | 0.920 | 0.865 | 0.892 | 0.824 |
+| 4 | 0.939 | 0.894 | 0.895 | 0.820 |
+| **média** | **0.926** | **0.879** | **0.899** | **0.813** |
+| faixa da média sob efeito nulo, ±2σ/√4 | ±0.012 | | ±0.014 | |
+
+Raio −7.4% (R1) e −12.1% (R2); expansão −10.1% (R1) e −18.7% (R2). Monotônico nas duas grandezas e
+fora do ruído nas duas doses. A faixa de ruído da expansão caiu de ±0.052 (§21.8) para ±0.014: era a
+cascata do cúbico que alargava a dispersão entre sementes.
+
+**Por que este arranjo e não os outros dois** (R2, Wendland, 4 sementes):
+
+| arranjo do R2 | pilares | `R99` / liso | `dR/dt` / liso | partículas escuras (s1–s4) |
+|---|---:|---:|---:|---|
+| exclusão 1.2 | 180 | 0.893 ± 0.017 | 0.823 ± 0.058 | 3.8 / 1.5 / 3.9 / 1.7% |
+| centrado (`PILAR_DESLOC` = (0.5, 0.5/√3)) | 184 | 0.865 ± 0.046 | 0.792 ± 0.083 | 8.5 / 9.2 / 3.8 / 4.7% |
+| **baseline** | 186 | **0.879 ± 0.015** | **0.813 ± 0.011** | 4.3 / 4.9 / 4.7 / 2.1% |
+
+(± = desvio entre sementes; liso 0.2–0.4% de escuras.) O efeito de dose é o mesmo nos três arranjos
+dentro da dispersão, o que reforça que ele é real. O baseline tem critério sem número escolhido à
+mão, coincide com a série antiga no R1 e tem a menor dispersão entre sementes.
+
+**Ressalvas declaradas:**
+1. **Recrutamento induzido pelo pilar.** As partículas escuras (vivas em `rho_b` 0.1–0.2, lição #110)
+   são 70–80% a menos de 4 dx de um pilar. Mecanismo: o pilar impermeável represa `c_s` e o gate
+   absoluto da colonização (`COL_CS_MIN` = 0.3) recruta mais ali. Existe com os dois kernels e em
+   todos os arranjos (cúbico centrado: 7.8 / 6.6 / 2.6 / 6.9%); não tem explicação biológica e deve
+   ser declarado como fechamento numérico do modelo.
+2. **Química com uma semente.** `fig_serie_quimica`, `fig_serie_painel`, `fig_serie_crescimento` e
+   `fig_serie_lideres` usam só a semente 1. Nela o R1 NÃO tem sombra de `c_s` atrás do pilar (0.53
+   contra 0.48 do liso, normalizado pelo que chega do centro) e o R2 represa (0.52 contra 0.39). A
+   sombra que apareceu no R1 centrado com Wendland (0.37 contra 0.45) é própria daquele arranjo ou
+   ruído de uma semente, e não entra como resultado.
+
+Figuras: `plots/serie/` (o script `plots/serie_rugosidade.py` gera só esta série; as figuras das
+séries anteriores estão no histórico do git, até o commit `723c567`).

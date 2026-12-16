@@ -1788,3 +1788,24 @@ estreita:
 magnitude e a ordenação da dose R1/R2 devem ser apresentadas com a colonização declarada como parte
 do modelo (§21.10). Em andamento: sementes 5–8 sem colonização, para ver se a ordem R1 > R2 reaparece
 com a faixa mais estreita.
+
+**Oito sementes sem colonização (sementes 5–8 = `SEED` 20260810–13, rodadas `*_s5..s8_wendland_semcol`):**
+
+| | `R99` / liso, por semente | média | `dR/dt` / liso, por semente | média |
+|---|---|---:|---|---:|
+| R1 | 0.932 0.922 0.925 0.817 0.972 0.959 0.958 0.912 | **0.925 ± 0.048** | 0.880 0.960 0.900 0.694 1.038 0.979 0.978 0.865 | **0.912 ± 0.105** |
+| R2 | 0.853 0.966 0.878 0.909 0.918 0.886 0.908 0.917 | **0.904 ± 0.033** | 0.725 1.043 0.881 0.820 0.947 0.723 0.883 0.985 | **0.876 ± 0.116** |
+
+Faixa da média sob efeito nulo (±2σ/√8): ±0.029 no raio, ±0.078 na expansão. Diferença pareada
+R1 − R2: +0.020 ± 0.022 no raio e +0.036 ± 0.049 na expansão (± = erro padrão), com R1 > R2 em 5 das
+8 sementes.
+
+**Leitura final:**
+1. **A frenagem pela rugosidade não depende da colonização.** As duas doses ficam fora da faixa de
+   ruído no raio (−7.5% e −9.6%), e na expansão também (−8.8% e −12.4%, o R1 no limite).
+2. **O R1 é o mesmo com e sem o termo** (`R99` 0.925 x 0.926). O R2 freia um pouco menos sem ele
+   (0.904 x 0.879), diferença dentro da faixa.
+3. **A ordem R1 > R2 não se resolve sem colonização:** a diferença pareada fica dentro de um erro
+   padrão. Com colonização ela é clara (0.926 x 0.879 no raio, 0.899 x 0.813 na expansão, com
+   dispersão 3–10× menor). Na tese: a resposta monotônica à dose é resultado do modelo COM o termo de
+   colonização; sem ele só a existência da frenagem é robusta.

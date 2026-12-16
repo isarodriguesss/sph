@@ -22,10 +22,10 @@ x_min_domain, x_max_domain = -7.0, 7.0
 y_min_domain, y_max_domain = -7.0, 7.0
 dx = (x_max_domain - x_min_domain) / (x_dim - 1)
 
-KERNEL = "cubic"  # correcao do pareamento (licao #88/#89, CRITERIOS_RUGOSIDADE §13):
+KERNEL = "wendland_c2"  # correcao do pareamento (licao #88/#89, CRITERIOS_RUGOSIDADE §13):
 # o spline cubico tem gradiente -> 0 quando r -> 0 e nao separa o par; o Wendland C2 nao tem
 # instabilidade de pareamento (Dehnen & Aly 2012). "cubic" com H_FACTOR=1.8 e a baseline P2R23.
-H_FACTOR = 1.8
+H_FACTOR = 1.92
 
 mu = 0.020
 gamma = 60.0
@@ -126,7 +126,7 @@ PILAR_LAMBDA = (
 )
 # alcance real, 83.7% de interceptacao), R2=20 (1.81, 100%), R3=16 (3.44, 100%) — tabela por
 # alcance em docs/CRITERIOS_RUGOSIDADE.md §8.
-PILAR_R_EXCL = 1.2  # nenhum centro dentro deste raio (nao perturbar inoculo nem juncao)
+PILAR_R_EXCL = 0.0  # nenhum centro dentro deste raio (nao perturbar inoculo nem juncao)
 PILAR_ROT = 0.0  # rotacao da rede, em graus
 # pass-l-aprovado: desordem do meio a phi FIXO (sugestao do Prof. Cesar — meio como grafo com
 # regioes proibidas, condicao de contorno estocastica). JITTER=0 reproduz a rede regular
@@ -149,7 +149,7 @@ PILAR_DESLOC = (0.0, 0.0)
 # fluido (PILAR_FLUIDO_R) alcanca uma particula do inoculo com rho_b >= 0.1 (a colonia, §2.2):
 # "nao ha pilar onde as celulas foram depositadas". Substitui o raio fixo PILAR_R_EXCL na rede
 # centrada; com Lambda = 28 nao remove nenhum pilar.
-PILAR_LIVRA_INOCULO = False
+PILAR_LIVRA_INOCULO = True
 PILAR_K = (
     0.005  # forca de contato (Monaghan & Kajtar 2009); calibrada no plano, secao 4
 )

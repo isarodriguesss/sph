@@ -1877,3 +1877,48 @@ acima é a ancorada nas medições.
   afinando pelo vão de 6 dx (largura do dedo, tools de desfecho de contato) antes de concluir.
 - **Colônia presa (disco, `dR/dt` muito abaixo da predição):** retenção mecânica (§21.5); verificar
   primeiro se é efeito do anel dentro do kernel em t = 0 (item 1 da §22.2) olhando os primeiros quadros.
+
+### 22.6 RESULTADO — R3 (`runs/rugosidade/R3a_bolsao[_sN]_wendland`, 2026-12-16; 4 sementes, ~25 min cada)
+
+Todas completaram t = 50, com 262 pilares e só o central removido em cada uma.
+
+**Dose (razão pareada pela semente, mesmas janelas da §21.7):**
+
+| | `R99` / liso | média | `dR/dt` / liso | média |
+|---|---|---:|---|---:|
+| R1 | 0.925 0.920 0.920 0.939 | 0.926 | 0.922 0.885 0.892 0.895 | 0.899 |
+| R2 | 0.867 0.888 0.865 0.894 | 0.879 | 0.798 0.809 0.824 0.820 | 0.813 |
+| **R3** | 0.768 0.804 0.796 0.799 | **0.792 ± 0.016** | 0.617 0.638 0.676 0.619 | **0.637 ± 0.028** |
+
+Faixa da média sob efeito nulo com as três doses: ±0.014 no raio, ±0.020 na expansão. Diferença
+pareada R2 − R3: +0.087 ± 0.007 no raio e +0.176 ± 0.011 na expansão (± = erro padrão), com o R3
+abaixo do R2 nas 4 sementes. **A resposta à dose é monotônica nas três doses, nas duas grandezas.**
+
+**Predições da §22.3:**
+
+| grandeza | predição | medido | |
+|---|---|---|---|
+| `R99` / liso | 0.77–0.84 | **0.792** | confirmada (a extrapolação por contatos, 0.791, acerta a 3ª casa) |
+| `dR/dt` / liso | 0.63–0.74 | **0.637** | confirmada, no limite inferior (por contatos: 0.653) |
+| colônia em t = 50 | 5 500–6 800 | 5188 / 5415 / 5754 / 5394 | um pouco abaixo em 3 de 4 sementes; monotônico |
+| partículas escuras | 4–10% | 10.5 / 9.9 / 9.4 / 4.3% | confirmada (s1 no teto) |
+| excesso de `c_s` atrás do pilar vs liso (s1) | ≥ +0.13 | **+0.34** (0.81 x 0.47) | confirmada; o represamento cresce com a dose (+0.05, +0.13, +0.34) |
+
+A extrapolação linear no número de contatos por braço prevê o R3 melhor que a extrapolação em φ: o
+efeito por contato é aproximadamente constante (hipótese da §15.4).
+
+**Morfologia (`plots/serie/fig_serie_painel.png`, s1, t = 50):** no R3 a colônia perde os dedos longos.
+Ela ocupa os canais entre pilares como uma frente lobulada, sem braços que atravessem vários vãos.
+Com o vão de 6 dx abaixo da largura do braço do baseline (9–10.5 dx), o desfecho dominante do contato
+muda de desvio para parada; a expansão ainda continua (`dR/dt` 0.64 do liso), então não é colônia
+presa (§22.5). Os desfechos por contato não foram medidos ainda.
+
+**Critério de aborto 2 recalibrado.** A repulsão máxima dos pilares sobe e estaciona perto de 3 em todas
+as doses (R3: 3.0–3.1 nos últimos quadros; R2: até 3.47), que é a força do flagelo (`f0` = 3): é a
+parede devolvendo o empurrão do braço, não instabilidade. O limiar de 3 coincide com `f0` e disparava
+por pressão normal de contato (R3 s2 e R2 s3, dois quadros seguidos). Daqui em diante o critério é
+`a_rep_max` > 2·`f0` = 6. O contato precoce previsto na §22.2 se confirmou: no segundo quadro a
+repulsão já é 1.0–1.35 no R3, contra ~1e-4 no R2.
+
+**Próximo passo pela §22.5:** o R4 (controle de atrito casado, §11), para separar geometria de atrito;
+antes dele, a forma funcional do atrito precisa ser decidida (§11).

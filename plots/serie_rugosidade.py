@@ -79,11 +79,12 @@ CACHE = os.path.join(AQUI, "_cache_serie")
 
 # BASELINE da serie (2026-12-16, decisao da usuaria): kernel Wendland C2, rede sem deslocamento e
 # so os pilares que tocam o inoculo removidos (PILAR_LIVRA_INOCULO; R1 = so o central, identico
-# a exclusao de 1.2; R2 = so o central, anel de 6 a 1.08 mantido)
+# a exclusao de 1.2; R2 = so o central, anel de 6 a 1.08 mantido; R3 = so o central, 262 pilares)
 SERIE = [
     ("liso", "runs/swarm/P2R23_bolsao_wendland"),
     ("R1", "runs/rugosidade/R1a_bolsao_wendland"),
     ("R2", "runs/rugosidade/R2a_bolsao_wendland"),
+    ("R3", "runs/rugosidade/R3a_bolsao_wendland"),
 ]
 # sementes adicionais (SEED = 20260807, 08, 09), mesma ordem e nomes da SERIE: com elas a
 # fig_serie_dose plota a razao PAREADA pela semente, media sobre as sementes completas

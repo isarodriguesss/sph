@@ -1940,3 +1940,58 @@ raio com ocupação ≥ 0.9) e r10 (alcance da frente, ≥ 0.1). Médias de t �
 Monotônico nas três medidas; R2 e R3 só se separam bem pela ocupação a 0.7 R99. A figura e o script
 não entraram em `plots/serie_rugosidade.py` por decisão da usuária; para retomar, reimplementar a
 partir desta descrição.
+
+## 23. PRÉ-REGISTRO DO R4 — controle de atrito casado ao R3 (2026-12-16, escrito ANTES de rodar)
+
+### 23.1 Desenho e calibração
+
+O R4 é o liso do baseline (sem pilares) com o arrasto aumentado pelo fator que reproduz a resistência
+que os pilares do R3 impõem à colônia. Forma escolhida pela usuária: **arrasto uniforme casado**
+(opção (a)), calibrado com o próprio R3; a alternativa de Kozeny–Carman na parede
+(`docs/PLANO_MODELO_PROFESSOR.md`, peça C) responde outra pergunta e não é este controle.
+
+**Calibração (offline, quadros do R3 em t ∈ [25, 50], 4 sementes):** razão entre a potência que os
+pilares tiram da colônia, `-Σ m (a_rep + a_parede)·u`, e a dissipada pelo arrasto, `Σ m γ_eff |u|²`.
+`a_rep` está gravado; `a_parede` é a `ViscousForce` recalculada só com as fontes do array `pilar`
+(u = 0), mesma fórmula do solver, gradiente do Wendland conferido contra o PySPH.
+
+| semente | contato | parede viscosa | total |
+|---|---:|---:|---:|
+| 1 | 0.14% | 0.92% | 1.06% |
+| 2 | 0.16% | 0.97% | 1.12% |
+| 3 | 0.25% | 0.96% | 1.21% |
+| 4 | 0.17% | 1.07% | 1.23% |
+
+Fator adotado: **`γ` × 1.0116** (média), ou seja `gamma` 60.0 → 60.696. Como `gamma_mature = 1.5·gamma`,
+o arrasto efetivo inteiro escala pelo mesmo fator.
+
+### 23.2 Especificação
+
+- **Código:** baseline idêntico com `use_pilares = False` (o liso `P2R23_bolsao[_sN]_wendland`).
+  **Única mudança: `gamma` = 60.696.**
+- **Rodadas:** `runs/rugosidade/R4_bolsao[_sN]_wendland`, sementes 1–4 (`SEED` 20260806–09), t = 50,
+  4 em paralelo. Controle pareado: `runs/swarm/P2R23_bolsao[_sN]_wendland`.
+
+### 23.3 Predição
+
+No regime superamortecido `u = F/γ_eff` (lição #86-C): velocidade −1.1%.
+
+| grandeza | predição R4 / liso | R3 / liso (para comparar) | o que a refuta |
+|---|---|---:|---|
+| `R99` | **0.98–1.00** | 0.792 | < 0.97: há efeito não linear do arrasto (ex.: diluição do gradiente, lição #109) |
+| `dR/dt` | **0.97–1.00** | 0.637 | < 0.95 |
+
+Leitura pela §7: a parte geométrica da frenagem é R3 − R4. Se a predição se confirmar, ela é
+praticamente toda a frenagem do R3 (os pilares atrapalham por bloqueio e desvio, não por atrito).
+
+### 23.4 Ressalvas declaradas
+
+1. O casamento é por potência média, ponderada pela velocidade (pesa a frente, onde está o contato).
+   Não reproduz a distribuição espacial do atrito, que no R3 fica concentrado junto às paredes.
+2. No regime superamortecido, `γ` maior equivale a reduzir o motor (`MOTOR_SCALE`, lição #86-G). Com
+   1.2% isso é desprezível, mas a equivalência deve ser citada ao apresentar o controle.
+
+### 23.5 Critérios de aborto
+
+Os de qualquer rodada lisa do baseline: pares < 0.05 dx crescendo entre quadros, ou iterações por
+unidade de t acima de 1.5× o liso da mesma semente no mesmo t.

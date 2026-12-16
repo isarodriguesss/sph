@@ -1809,3 +1809,71 @@ R1 − R2: +0.020 ± 0.022 no raio e +0.036 ± 0.049 na expansão (± = erro pad
    padrão. Com colonização ela é clara (0.926 x 0.879 no raio, 0.899 x 0.813 na expansão, com
    dispersão 3–10× menor). Na tese: a resposta monotônica à dose é resultado do modelo COM o termo de
    colonização; sem ele só a existência da frenagem é robusta.
+
+## 22. PRÉ-REGISTRO DO R3 — Λ = 16 dx sobre o baseline (2026-12-16, escrito ANTES de rodar)
+
+### 22.1 Especificação
+
+- **Código:** o baseline da §21.9, idêntico (`main.py` e `src/` bit a bit iguais ao snapshot de
+  `runs/rugosidade/R1a_bolsao_wendland`). **Única mudança: `PILAR_LAMBDA` → 16.** Wendland C2
+  (`H_FACTOR` 1.92), `PILAR_A` = 10, rede sem deslocamento, `PILAR_R_EXCL` = 0,
+  `PILAR_LIVRA_INOCULO` = True, `k_col` = 0.03.
+- **Rodadas:** `runs/rugosidade/R3a_bolsao[_sN]_wendland`, sementes 1–4 (`SEED` 20260806–09),
+  t = 50, uma thread cada, 4 em paralelo. Controle pareado: `runs/swarm/P2R23_bolsao[_sN]_wendland`.
+- **Comparação:** razão pareada pela semente contra o liso, nas mesmas janelas da §21.7; média das 4
+  sementes com faixa ±2σ/√4, como na §21.9.
+
+### 22.2 Geometria (offline, mesma construção do `main.py`; R1 e R2 conferidos contra as rodadas)
+
+| | R1 | R2 | **R3** |
+|---|---:|---:|---:|
+| Λ | 28 dx | 20 dx | **16 dx** |
+| pilares / removidos | 92 / 1 | 186 / 1 | **262 / 1** |
+| φ | 11.6% | 22.7% | **35.4%** |
+| contatos por braço (§1) | 1.50 | 2.38 | **4.02** |
+| 1º anel (centro) | 1.51 | 1.08 | **0.86** |
+| folga entre a exclusão do fluido do 1º anel e a ponta do inóculo (r = 0.431) | 14.6 dx | 6.6 dx | **2.6 dx** |
+| vão entre superfícies de pilares vizinhos | 18 dx | 10 dx | **6 dx** |
+
+Duas diferenças qualitativas em relação às doses anteriores:
+1. **O 1º anel entra no kernel do inóculo em t = 0.** A folga de 2.6 dx é menor que o suporte do
+   kernel (2h = 3.8 dx): a borda do inóculo sente a parede desde o primeiro passo. Pelo critério do
+   baseline isso não é tocar (nenhuma célula fica sob o pilar), e a regra é mantida para não quebrar a
+   comparação entre doses. A interação precoce é parte da dose e é declarada.
+2. **O vão (6 dx) é mais estreito que o braço do baseline (9–10.5 dx).** O braço precisa afinar,
+   desviar ou parar para passar.
+
+### 22.3 Predições quantitativas
+
+Âncoras: a dose do baseline (§21.9). Extrapolação linear a partir de R1 e R2, de duas formas (em φ e em
+contatos por braço), para dar uma faixa.
+
+| grandeza | R1 | R2 | **predição R3** | o que a refuta |
+|---|---:|---:|---|---|
+| `R99` / liso (média das 4) | 0.926 | 0.879 | **0.77–0.84** (φ: 0.825; contatos: 0.791) | ≥ 0.867 (= R2 menos a faixa): não monotônico |
+| `dR/dt` / liso (média das 4) | 0.899 | 0.813 | **0.63–0.74** (φ: 0.715; contatos: 0.653) | ≥ 0.80: a expansão satura em R2 |
+| colônia em t = 50 (partículas, s1) | 8686 | 7310 | **5 500–6 800** | > 7 300: não monotônico |
+| partículas escuras no painel (s1–s4) | 1.0–2.0% | 2.1–4.9% | **≥ R2, 4–10%** (mais pilar perto do corpo, mais represamento) | < 2%: o represamento não cresce com a dose |
+| excesso de `c_s` atrás do pilar vs liso (s1) | +0.05 | +0.13 | **≥ +0.13** | < +0.05 |
+
+A previsão original da §1 (`dR/dt` −30 a −50%, ou seja 0.50–0.70) fica como referência; a predição
+acima é a ancorada nas medições.
+
+### 22.4 Critérios de aborto (verificar a cada quadro)
+
+1. `n_pen` > 0 em qualquer quadro.
+2. `a_rep_max` > 3 sustentado em 2 quadros seguidos. Força de contato na borda do inóculo nos
+   primeiros passos é ESPERADA nesta dose (item 1 da §22.2) e não é aborto por si.
+3. Partícula pinada a < 2h do anel se aproximando do centro do pilar (> 0.05 dx entre quadros).
+4. Pares < 0.05 dx crescendo entre quadros, ou iterações por unidade de t acima de 1.5× o R2a da
+   mesma semente no mesmo t. Uma queda transitória de dt que se recupera (como a do R1 s4 sem
+   colonização, §21.11) não é aborto; só a que não se recupera em 10 unidades de t.
+
+### 22.5 Leitura
+
+- **Monotônico em raio e expansão (R3 abaixo de R2 fora da faixa):** a resposta à dose fica
+  estabelecida em três pontos; segue o R4 (controle de atrito, §11) para separar geometria de atrito.
+- **R3 ≈ R2 dentro da faixa:** a frenagem satura entre φ = 23% e 35%; investigar se os braços passam
+  afinando pelo vão de 6 dx (largura do dedo, tools de desfecho de contato) antes de concluir.
+- **Colônia presa (disco, `dR/dt` muito abaixo da predição):** retenção mecânica (§21.5); verificar
+  primeiro se é efeito do anel dentro do kernel em t = 0 (item 1 da §22.2) olhando os primeiros quadros.

@@ -1713,3 +1713,51 @@ mão, coincide com a série antiga no R1 e tem a menor dispersão entre sementes
 
 Figuras: `plots/serie/` (o script `plots/serie_rugosidade.py` gera só esta série; as figuras das
 séries anteriores estão no histórico do git, até o commit `723c567`).
+
+### 21.10 Recrutamento induzido pelo pilar — pré-teste de gates (2026-12-16, offline)
+
+Pergunta: a ressalva 1 da §21.9 (as rugosas recrutam mais) pode ser removida trocando o gate da
+`BiomassColonization`? Pós-processamento dos quadros do baseline em t ∈ [30, 50], 4 sementes.
+Para cada partícula não-filler com `rho_b < 0.1` (ágar e limbo), recalculou-se offline o alvo-doador
+com a fórmula do solver (`Σ V rho_b² W / Σ V rho_b W`, fontes só no fluido, Wendland C2 conferido
+contra o PySPH) e a taxa `k_col · f(c_n) · déficit`. Os campos `rho_b_smooth`/`rho_b_w2` não são
+gravados nos quadros, então não há conferência direta contra o solver. A grandeza comparada é a
+soma das taxas das elegíveis: é o recrutamento instantâneo, não o acumulado.
+
+**1. Gate por suporte de colônia — REPROVADO nas 4 sementes.** Elegível se a fração do kernel
+ocupada por colônia (`rho_b >= 0.1` ou filler) passa de `f*`, com `f*` calibrado (0.52–0.62) para o
+liso recrutar o mesmo total que o gate atual.
+- Muda o liso: só 9–21% das elegíveis coincidem com as do gate atual (Jaccard), e o recrutamento
+  se desloca para perto do núcleo (abaixo de 0.5 `R99`: 15–55% → 29–45%), o risco da lição #90.
+- Não neutraliza o pilar, inverte: o R2 recruta 0.2–1.0× o liso, contra 3–10× com o gate atual.
+
+**2. O viés é estrutural ao limiar ABSOLUTO em `c_s`.** Taxa total rugosa / liso por limiar:
+
+| `COL_CS_MIN` | liso (relativo a 0.30) | R1 / liso | R2 / liso |
+|---|---:|---:|---:|
+| 0 (sem gate) | ×150 | 0.3–0.8 | 0.25–0.6 |
+| 0.20 | ×14 | 1.2–3.5 | 1.4–3.3 |
+| **0.30 (baseline)** | 1 | **1.4–7.0** | **3.1–9.7** |
+| 0.35 | ÷8 | 3.3–29 | 9–39 |
+| 0.40 | ~0 | — | — |
+
+Subir o limiar PIORA o viés: o liso para de recrutar antes, enquanto o pilar mantém o `c_s` represado
+acima dele. Baixar reduz o viés e inunda o liso de recrutas (o limbo das lições #59 e #74). Sem gate
+o rugoso recruta MENOS que o liso: todo o excesso vem do gate somado ao represamento. Por isso uma
+sensibilidade com `COL_CS_MIN` = 0.35 não serve de teste de robustez. Ressalva: são taxas
+instantâneas em quadros de rodadas com 0.30; com outro limiar a dinâmica mudaria.
+
+**Conclusão:** a ressalva fica como fechamento numérico declarado. Texto para a tese: o termo de
+colonização corrige o ágar engolido (lições #58/#59) e não tem base biológica; seu gate absoluto em
+`c_s` faz as rugosas recrutarem 1.4–10× mais que o liso, o que aparece como 2–5% de recrutas no
+painel do R2. Teste de robustez em andamento (§21.11): a série inteira sem colonização (`k_col` = 0),
+para ver se a dose de raio e expansão depende do recrutamento.
+
+### 21.11 Teste sem colonização (`k_col` = 0) — EM ANDAMENTO (2026-12-16)
+
+Rodadas: `runs/swarm/P2R23_bolsao[_sN]_wendland_semcol`, `runs/rugosidade/R1a_bolsao[_sN]_wendland_semcol`
+e `runs/rugosidade/R2a_bolsao[_sN]_wendland_semcol`, cada uma igual ao baseline com só `k_col` = 0.
+A morfologia sem colonização é outra (braços mais soltos, lição #88), então o teste compara só a
+RAZÃO pareada rugoso/liso. Leitura pré-registrada: se a dose de `R99` e `dR/dt` ficar dentro da faixa
+de ruído da §21.9 (±0.012 / ±0.014) do valor com colonização, o resultado principal não depende do
+termo; se mudar mais que isso, a dose passa a ser reportada com essa dependência declarada.

@@ -87,6 +87,13 @@ SERIE = [
 SERIES_EXTRA = [
     [(n, r + f"_s{k}") for n, r in SERIE] for k in (2, 3, 4)
 ]
+# rede CENTRADA (--centrado): sem raio de exclusao, inoculo no centro de um triangulo da rede
+# e so os pilares que tocam o inoculo removidos (PILAR_LIVRA_INOCULO); mesmo liso e sementes
+SERIE_CENTRADO = [
+    ("liso", "runs/swarm/P2R23_bolsao"),
+    ("R1", "runs/rugosidade/R1c_bolsao"),
+    ("R2", "runs/rugosidade/R2c_bolsao"),
+]
 RUIDO = ("runs/swarm/P2_fillerdonor", "runs/swarm/P2_t100")
 
 plt.rcParams.update(
@@ -135,7 +142,7 @@ def geometria(run):
         rot=float(j.get("rotacao_graus") or 0.0),
         tipo="sorteado" if sorteado else "rede",
         coroa=float(np.min(np.hypot(*c.T))),
-        phi=porosidade(c, float(j["raio"])),
+        phi=porosidade(c, float(j["raio"]), r0=float(j.get("r_exclusao", 1.2))),
     )
 
 
@@ -470,6 +477,7 @@ def fig_dose(DS, cores, rui, out, extras=()):
     ordem = [DS[0]] + rug
     xs = np.array([phi(D) for D in ordem])
     fig, ax = plt.subplots(1, 2, figsize=(6.0, 2.8), constrained_layout=True, sharey=True)
+    lim = [1.0, 1.0]
     for k, a, tit in zip([0, 1], ax, titulos):
         V = np.array([[S[D["nome"]][k] for S in sem] for D in rug])
         sig = float(np.sqrt(np.mean(np.var(V, axis=1, ddof=1))))
@@ -482,6 +490,7 @@ def fig_dose(DS, cores, rui, out, extras=()):
             c = estilo(D, cores)["color"]
             m = v.mean()
             a.vlines(x, v.min(), v.max(), color=c, lw=1.0, zorder=2)
+            lim = [min(lim[0], v.min(), 1 - meia), max(lim[1], v.max(), 1 + meia)]
             cheio = D["geo"] is None or abs(m - 1) > meia
             a.plot(x, m, "o", color=c, ms=6, mew=1.4, zorder=3)
             a.annotate(D["nome"], (x, m), xytext=(7, 0), textcoords="offset points",
@@ -494,7 +503,7 @@ def fig_dose(DS, cores, rui, out, extras=()):
         a.invert_xaxis()
         a.set_xlim(1.03, min(xs) - 0.08)
         print(f"  {tit}: n = {n} sementes, sigma = {sig:.4f}")
-    ax[0].set_ylim(0.78, 1.16)
+    ax[0].set_ylim(min(0.78, lim[0] - 0.02), max(1.16, lim[1] + 0.02))
     salva(fig, out, "fig_serie_dose")
 
 
@@ -715,8 +724,16 @@ def main():
     ap.add_argument("runs", nargs="*", help="nome=caminho; o primeiro e o liso")
     ap.add_argument("--out", default=os.path.join(AQUI, "serie"))
     ap.add_argument("--refaz", action="store_true")
+    ap.add_argument("--centrado", action="store_true", help="serie da rede centrada")
+    ap.add_argument("--wendland", action="store_true", help="rodadas com kernel Wendland C2")
     a = ap.parse_args()
-    lista = [tuple(s.split("=", 1)) for s in a.runs] if a.runs else SERIE
+    base = SERIE_CENTRADO if a.centrado else SERIE
+    suf = "_wendland" if a.wendland else ""
+    if a.out == os.path.join(AQUI, "serie"):
+        a.out = os.path.join(AQUI, "serie" + ("_centrado" if a.centrado else "") + suf)
+    series_extra = [[(n, r + f"_s{k}" + suf) for n, r in base] for k in (2, 3, 4)]
+    base = [(n, r + suf) for n, r in base]
+    lista = [tuple(s.split("=", 1)) for s in a.runs] if a.runs else base
 
     if geometria(lista[0][1]) is not None:
         raise SystemExit("o primeiro run tem de ser o liso")
@@ -734,7 +751,7 @@ def main():
     ]
     extras = []
     if not a.runs:
-        for lista_k in SERIES_EXTRA:
+        for lista_k in series_extra:
             if not all(completo(r) for _, r in lista_k):
                 continue
             print(f"semente extra: {lista_k[0][1]}")

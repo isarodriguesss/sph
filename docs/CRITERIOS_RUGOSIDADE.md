@@ -1922,3 +1922,21 @@ repulsão já é 1.0–1.35 no R3, contra ~1e-4 no R2.
 
 **Próximo passo pela §22.5:** o R4 (controle de atrito casado, §11), para separar geometria de atrito;
 antes dele, a forma funcional do atrito precisa ser decidida (§11).
+
+**Nota — medida da perda dos braços (explorada em 2026-12-16, NÃO adotada; talvez retomar depois).**
+O D_b não separa as doses (1.78 / 1.78 / 1.74 / 1.72): uma frente lobulada também é rugosa. Testou-se,
+por pós-processamento, a ocupação radial com os pilares descontados: em cada anel de largura dx, a
+fração do espaço livre (fora dos discos dos pilares) coberta pela colônia (ponto de grade de 0.5 dx a
+menos de 0.75 dx de uma partícula com `rho_b >= 0.1` ou filler). Dela saem r90 (núcleo sólido, último
+raio com ocupação ≥ 0.9) e r10 (alcance da frente, ≥ 0.1). Médias de t ∈ [35, 50], 4 sementes:
+
+| | comprimento dos braços (r10 − r90)/r10 | compacidade (colônia / espaço livre até r10) | ocupação a 0.7 R99 |
+|---|---:|---:|---:|
+| liso | 0.471 ± 0.021 | 0.604 ± 0.014 | 0.59 |
+| R1 | 0.430 ± 0.042 | 0.663 ± 0.020 | 0.68 |
+| R2 | 0.359 ± 0.028 | 0.692 ± 0.020 | 0.76 |
+| R3 | 0.337 ± 0.026 | 0.716 ± 0.015 | 0.86 |
+
+Monotônico nas três medidas; R2 e R3 só se separam bem pela ocupação a 0.7 R99. A figura e o script
+não entraram em `plots/serie_rugosidade.py` por decisão da usuária; para retomar, reimplementar a
+partir desta descrição.

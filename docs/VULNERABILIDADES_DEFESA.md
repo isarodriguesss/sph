@@ -287,7 +287,7 @@ extremo da série. Aqui não foi conferido antes. A decisão vem da série refei
 
 ### 1.4 Difusão explícita sem limite difusivo no `dt` — **Média — FECHADO** (picos raros, `dt` médio sempre abaixo do limite)
 
-**Onde:** `SurfactantEquation` e `OxigenConsumption` (Laplaciano de Brookshaw), integrados
+**Onde:** `SurfactantEquation` e `NutrientConsumption` (Laplaciano de Brookshaw), integrados
 explicitamente.
 
 **Por que:** o limite explícito é `dt ≲ h²/(4D)`.
@@ -791,7 +791,7 @@ metabólica de substrato para biossíntese", e não como regulação de `rhlAB`.
 
 ### 3.4 Nutriente: consumo e fonte misturam regimes — **Média**
 
-**Onde:** `OxigenConsumption` (o nome diz oxigênio, mas o campo é nutriente `c_n`) e
+**Onde:** `NutrientConsumption` (chamada `OxigenConsumption` até 2026-12-17) e
 `NutrientSource` (`k_src = 0.3`).
 
 **Por que:**
@@ -958,7 +958,7 @@ equação de transporte cria ou destrói massa."*
 
 **Onde:** o filler:
 - conduz `cs` (`FILLER_CS_CONDUZ = 1`, com decaimento a 0.5 λ);
-- consome nutriente (não é isento em `OxigenConsumption`);
+- consome nutriente (não é isento em `NutrientConsumption`);
 - não produz `cs` e não sente Marangoni nem flagelo;
 - entra na pressão da EOS com `ρ_b ≥ 0.4`;
 - é pinado se vier do insert e é livre se vier do wake.
@@ -1134,7 +1134,7 @@ concentrado na parede. A potência de contato entrou como atrito, e o controle e
 as outras doses, e ser generoso com o atrito só reforça a conclusão (§26 e a figura
 `fig_serie_atrito`).
 
-### 5.5 Estatística da série — **Média**
+### 5.5 Estatística da série — **Média** (arranjo aleatório: TRABALHO FUTURO, decisão da usuária em 2026-12-17)
 
 **Por que:**
 - 4 sementes por dose. A faixa de ruído vem da dispersão entre as sementes rugosas, não de um
@@ -1150,6 +1150,12 @@ efeito é da rede regular?"
 **O que falta:** ou mais realizações do aleatório (mínimo 4 sementes × 2-3 sorteios), ou tirar o
 aleatório da defesa e tratá-lo como trabalho futuro. Mostrar só uma realização do aleatório é o
 ponto mais exposto da seção.
+
+**Decisão (2026-12-17):** o aleatório não é o foco agora. A defesa apresenta só a série em rede
+regular; o arranjo aleatório entra como trabalho futuro, sem a realização única como resultado.
+Se a banca perguntar, a resposta é: "o arranjo aleatório foi testado numa realização, que não
+freou a colônia; uma realização não permite concluir, e caracterizá-lo exige 4 sementes × 2-3
+sorteios, que ficaram como trabalho futuro". A conclusão da tese fica restrita a redes regulares.
 
 ---
 
@@ -1202,7 +1208,7 @@ registradas, e o protocolo exige o registro. Apresentar como rigor, não como fa
 
 ## 7. Código, dados e reprodutibilidade
 
-### 7.1 Divergências entre código e documentação — **Média — CORRIGIDO em parte** (tabela do §7 e Frente 3 feitas; falta renomear `OxigenConsumption`)
+### 7.1 Divergências entre código e documentação — **Média — CORRIGIDO** (tabela do §7, Frente 3 e nome da classe de nutriente)
 
 | item | código | documento |
 |---|---|---|
@@ -1210,11 +1216,12 @@ registradas, e o protocolo exige o registro. Apresentar como rigor, não como fa
 | `c0` | 0.35 | 0.8 (§7) |
 | pin químico | `c_n < 0.6` | `c_n < 0.4` (§7) |
 | decaimento de `cs` no ágar | 0.125 λ (`AGAR_CS_LAMBDA`) | 0.5 λ (§7) |
-| nome da classe de nutriente | `OxigenConsumption` | nutriente `c_n` |
+| nome da classe de nutriente | `OxigenConsumption` → `NutrientConsumption` (corrigido) | nutriente `c_n` |
 
 **Feito em 2026-12-17:** a tabela do §7 do CLAUDE.md foi reescrita a partir do código, e a Frente 3
-do §3.2 corrigida. Falta o nome da classe `OxigenConsumption`, que fica para quando o código for
-mexido (renomear muda o HDF5 dos testes bit-a-bit).
+do §3.2 corrigida. A classe `OxigenConsumption` foi renomeada para `NutrientConsumption` na mesma data;
+verificado bit-a-bit (68 campos do HDF5 nas iterações 200 e 210 e o `log.csv`). As rodadas antigas
+guardam o snapshot com o nome antigo e seguem rodando como estão.
 
 ### 7.2 Dados de rodadas — **Média**
 
@@ -1327,7 +1334,7 @@ limitações, item 2.3), o quorum por Hill, o fator de nutriente (com a ressalva
 
 **No capítulo:** não aparece.
 
-**No código** (`OxigenConsumption` + `NutrientSource`):
+**No código** (`NutrientConsumption` + `NutrientSource`):
 
 $$\frac{dc_n}{dt} = \nabla\cdot\big(D_n(\rho_b)\nabla c_n\big) - k_n\,\rho_b\,c_n + k_{src}(1-c_n)$$
 
@@ -1369,7 +1376,7 @@ contradição em escolha declarada.
 | 1.1 | sem convergência em resolução | alta | **EM CURSO**: predição pré-registrada; 4 rodadas a 1.5× na fila | rodar depois da `_v2` |
 | 3.1 | colônia construída, não crescida | alta | **EM CURSO**: as rodadas sem deposição do 4.1 dão a figura | figura sem deposição × baseline e frase de método |
 | 4.1 | largura do braço é parâmetro | alta | **EM CURSO**: 4 rodadas sem deposição na fila, predição pré-registrada | separar o que é física do que é reconstrução |
-| 5.5 | aleatório com 1 realização | alta | fraca | mais realizações ou tirar da defesa |
+| 5.5 | aleatório com 1 realização | alta | **TRABALHO FUTURO** (decisão de 2026-12-17): fora da defesa, conclusão restrita a redes regulares | declarar como trabalho futuro |
 | 5.2 | escala do pilar | alta | boa: pilar 4-6 mm, escala dos obstáculos de Kotian et al.; desvio antes do contato confirmado na `_v2` (+14° fora do kernel no R1, detecção ~2.4-3.6 mm contra 5 mm), por −∇c_s | declarar |
 | 2.1 | escala física | alta | boa: tabela dx ↔ mm, t ↔ h e parâmetros convertidos; braços e halo na ordem certa; difusividades 6-23× acima das moleculares; crescimento lento demais | declarar como efetivas; ver 3.1 |
 | 2.6 | gate da Marangoni documentado errado | média | **CORRIGIDO** (documentação) | — |
@@ -1380,7 +1387,7 @@ contradição em escolha declarada.
 | 1.3 | `cs` como velocidade do som | média | **CORRIGIDO** por renome; entra na série `_v2` (ver 1.2) | — |
 | 1.4 | difusão sem limite no `dt` | média | **FECHADO** — picos raros, `dt` médio sempre abaixo | declarar |
 | 2.9 | ruído sin(8θ) congelado | média | boa (#107) | declarar no método |
-| 7.1 | código × documentação | média | **CORRIGIDO em parte**: tabela do §7 e gate da Marangoni (2.6) | renomear `OxigenConsumption` |
+| 7.1 | código × documentação | média | **CORRIGIDO**: tabela do §7, gate da Marangoni (2.6) e nome `NutrientConsumption` | — |
 | 1.6b | momento não conservado | média | boa: viscosidade fora de ação e reação em 0.03-1.2% (`_v2`) | viscosidade simétrica (opcional) |
 | 4.2 | massa criada por inserção | média | medida na `_v2`: 9-12% da colônia no liso, 20-24% no R3 (cresce com a dose) | comparar só grandezas das vivas; inserção conservativa opcional |
 | 2.7 | flagelo com direção aleatória | baixa | **FECHADO** — `_v2`: 2-12% das flageladas fracas, mas 0 das 20 líderes em 57/60 amostras | declarar; correção opcional |
@@ -1388,11 +1395,11 @@ contradição em escolha declarada.
 | demais | | média/baixa | documentadas | declarar |
 
 **O que mais rende antes da defesa**, em ordem de custo:
-1. ~~Reescrever a tabela de parâmetros (§7.1)~~ (feito); corrigir o nome `OxigenConsumption`.
+1. ~~Reescrever a tabela de parâmetros (§7.1)~~ e ~~corrigir o nome `OxigenConsumption`~~ (feitos).
 2. ~~Contar `γ_eff·dt > 1` e o `dt` acima do limite difusivo~~ (feito, 1.2 e 1.4).
 3. Alinhar as equações do capítulo de metodologia ao código (seção 8): só texto, sem rodar nada.
 4. ~~Corrigir a colisão `cs` na viscosidade artificial~~ (feito por renome; par da semente 1 medido).
 5. ~~Arrasto implícito: sementes 2-4~~ (feito; adotado no baseline). ~~Série `_v2`~~ (feita; dose,
    R4, 1.6b, 2.7, 4.2 e 5.2 refeitos nela; figuras refeitas).
 6. Convergência em resolução num par liso + R3 (na fila, depois da `_v2`).
-7. Decidir o destino do arranjo aleatório.
+7. ~~Decidir o destino do arranjo aleatório~~ (trabalho futuro).

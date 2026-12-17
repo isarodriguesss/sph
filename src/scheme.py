@@ -17,7 +17,7 @@ from .equations import (
     LinearDrag,
     MarangoniForce,
     NutrientSource,
-    OxigenConsumption,
+    NutrientConsumption,
     ParticleShift,
     ProjecaoShiftParede,
     SurfactantEquation,
@@ -263,7 +263,7 @@ class MyBiomassScheme(Scheme):
                     filler_lambda_ratio=self.filler_cs_lambda,
                     agar_lambda_ratio=self.agar_cs_lambda,
                 ),
-                OxigenConsumption(
+                NutrientConsumption(
                     dest="fluid",
                     sources=["fluid"],
                     D_n=self.D_n,

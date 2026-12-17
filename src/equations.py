@@ -656,12 +656,12 @@ class FlagellarForce(Equation):
             d_au_flag[d_idx] = (acc_x * acc_x + acc_y * acc_y) ** 0.5
 
 
-class OxigenConsumption(Equation):
+class NutrientConsumption(Equation):
     def __init__(self, dest, sources, D_n=0.02, D_n_int=1e-4, k_n=0.5):
         self.D_n = D_n
         self.D_n_int = D_n_int
         self.k_n = k_n
-        super(OxigenConsumption, self).__init__(dest, sources)
+        super(NutrientConsumption, self).__init__(dest, sources)
 
     def initialize(self, d_idx, d_a_c_n):
         d_a_c_n[d_idx] = 0.0

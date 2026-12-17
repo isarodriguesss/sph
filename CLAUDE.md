@@ -647,13 +647,13 @@ conda install mpi4py -c conda-forge
 
 **[src/scheme.py](src/scheme.py)** — `MyBiomassScheme(Scheme)` monta os `Group`s PySPH, nesta ordem:
 1. `SummationDensity` -> 2. `BiomassEOS` (Group proprio: precisa de `rho` finalizado) -> 3. `KernelSum` (`sigma_a`) -> 4. `KernelGradientCorrection` (se `use_kgc`)
-5. Principal: `MomentumEquation` (Monaghan `alpha`) -> `BiomassGrowth` -> `BiomassColonization` -> `BiomassGradient` -> `MarangoniForce` -> `ViscousForce` -> `LinearDrag` -> `SurfactantEquation` -> `OxigenConsumption` -> `NutrientSource` -> `FlagellarForce`
+5. Principal: `MomentumEquation` (Monaghan `alpha`) -> `BiomassGrowth` -> `BiomassColonization` -> `BiomassGradient` -> `MarangoniForce` -> `ViscousForce` -> `LinearDrag` -> `SurfactantEquation` -> `NutrientConsumption` -> `NutrientSource` -> `FlagellarForce`
 6. `ParticleShift` (se `use_shift`)
 
 **Invariantes criticos:**
 - `BiomassGradient` **deve** executar antes de `MarangoniForce` — Marangoni usa `grad_rho_b_mag` como gate de interface.
 - `SurfactantEquation` **deve** executar antes de `FlagellarForce` — motilidade flagelar usa o campo `cs` atualizado via `grad_cs_x/y`.
-- `NutrientSource` depois de `OxigenConsumption`, que zera `a_c_n` no `initialize`.
+- `NutrientSource` depois de `NutrientConsumption` (chamada `OxigenConsumption` ate 2026-12-17), que zera `a_c_n` no `initialize`.
 
 `CustomEulerStep` integra `rho_b_grown`, `cs`, `c_n`, massa e o deslocamento do shifting, com clamping (`rho_b` em [0,1], `cs` >= 1e-9, `c_n` em [1e-9,1]) e o hard pin (`u=v=0` se `rho_b>=0.8`, `c_n<0.6` ou filler do insert; o filler do wake nunca e pinado).
 
@@ -674,7 +674,7 @@ conda install mpi4py -c conda-forge
 | `BiomassEOS` | Repulsao quadratica + atracao leve, fades em `rho_b` (zero abaixo de 0.1) | [:412](src/equations.py#L412) |
 | `OsmoticForce` | **Desabilitada**, mantida como roadmap (Objetivo 2 do §1) | [:451](src/equations.py#L451) |
 | `FlagellarForce` | Magnitude constante `f0·gate(rho_b)·n̂(-∇cs)`, gate `[0.2, 0.6]` | [:483](src/equations.py#L483) |
-| `OxigenConsumption` | Difusao bi-escala do nutriente + consumo `k_n·rho_b·c_n` | [:545](src/equations.py#L545) |
+| `NutrientConsumption` | Difusao bi-escala do nutriente + consumo `k_n·rho_b·c_n` | [:545](src/equations.py#L545) |
 | `NutrientSource` | Reposicao `k_src(1-c_n)`, regime nutrient-rich [T2] | [:593](src/equations.py#L593) |
 
 ---

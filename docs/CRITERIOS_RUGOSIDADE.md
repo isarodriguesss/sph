@@ -2093,3 +2093,36 @@ sementes):
 A figura oficial `plots/serie/fig_serie_quimica.png` passou a mostrar esta média (só a linha da média,
 sem faixa, por escolha da usuária; a dispersão está na tabela acima), assim como `fig_serie_crescimento` e `fig_serie_lideres`; `fig_serie_painel` continua sendo
 uma realização (semente 1, indicada no título) e `fig_serie_dose` já usava as 4.
+
+## 26. MOTOR NA FRENTE E PONTAS PARADAS com 4 sementes — corrige a §21.7 (2026-12-17, pós-processamento)
+
+A §21.7 tirou o motor na frente da `fig_serie_dose` porque, com 2 sementes, as razões pareadas
+discordavam em 10-40 pontos. Com as 4 sementes do baseline Wendland (`SEED` 20260806-09) ele
+separa as doses. Medida: mediana de `|a_mar|` nas 20 vivas mais externas (`mar_frente`), média em
+t ∈ [30, 50], razão rugoso/liso com a MESMA semente.
+
+| | razão por semente | média ± 2σ/√4 |
+|---|---|---:|
+| R1 (Λ 28) | 0.721, 0.765, 0.822, 0.717 | **0.756** |
+| R2 (Λ 20) | 0.495, 0.630, 0.748, 0.607 | **0.620** |
+| R3 (Λ 16) | 0.412, 0.455, 0.603, 0.404 | **0.468** |
+
+σ entre sementes combinado das três doses = 0.085, faixa da média ±0.085. As três médias ficam fora
+dela; a ordem R1 > R2 > R3 vale nas 4 sementes. Doses vizinhas se separam por pouco mais que a soma
+das faixas — a ordem é robusta pela semente, o degrau entre doses é menos firme que no raio.
+O liso absoluto varia 3.80-5.01 entre sementes, por isso só a razão pareada serve para conclusão;
+a série no tempo (painel (b) da `fig_serie_lideres`) mostra apenas QUANDO as curvas se separam
+(t ≳ 30). Ressalva: não há faixa liso × liso para esta medida, como existe para raio e expansão.
+
+**Pontas paradas** (vivas a r ≥ 0.7 R99 com `u_r` < 0.02, fração em t ∈ [30, 50]): liso
+3.1% ± 0.4, R1 16.6% ± 5.2, R2 63.7% ± 7.9, R3 90.7% ± 1.4 (desvio entre sementes). O número de
+líderes que avançam fica constante (~16.5); o que a dose aumenta é o número de paradas (0.5, 3.4,
+30.9, 159.8). Coerente com a §24: o contato para a ponta.
+
+Figuras: `fig_serie_dose` ganhou o painel (c) com a razão do motor; o painel (a) da
+`fig_serie_lideres` passou a ser a fração de pontas paradas, e o (b) foi renomeado
+"motor na frente (partículas mais externas)".
+
+**Figura do controle de atrito (2026-12-17):** `plots/serie/fig_serie_atrito.png` mostra `R99(t)` do
+liso, do R4 (tracejado) e do R3, média das 4 sementes. O R4 saiu da `fig_serie_dose`: ele não é uma
+dose, é o controle casado ao R3 (§23).

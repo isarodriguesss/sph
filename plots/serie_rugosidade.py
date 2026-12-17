@@ -91,6 +91,8 @@ SERIE = [
 SERIES_EXTRA = [
     [(n, r.replace("_wendland", f"_s{k}_wendland")) for n, r in SERIE] for k in (2, 3, 4)
 ]
+# controle de atrito (§23): liso com gamma x 1.0116, sem pilares, mesmas 4 sementes da SERIE
+R4 = [f"runs/rugosidade/R4_bolsao{k}_wendland" for k in ("", "_s2", "_s3", "_s4")]
 RUIDO = ("runs/swarm/P2_fillerdonor", "runs/swarm/P2_t100")
 
 plt.rcParams.update(
@@ -405,8 +407,7 @@ def phi(D):
 
 
 def salva(fig, out, nome):
-    for e in ("pdf", "png"):
-        fig.savefig(os.path.join(out, f"{nome}.{e}"), dpi=250)
+    fig.savefig(os.path.join(out, f"{nome}.png"), dpi=250)
     plt.close(fig)
     print(f"  {out}/{nome}.png")
 
@@ -481,23 +482,36 @@ def razoes(DS):
     return out
 
 
+def razao_par(D, L):
+    """Razao D/L (mesma semente) de raio, expansao e motor na frente."""
+    R, V = janela_r(*serie(D, "r99"))
+    Rl, Vl = janela_r(*serie(L, "r99"))
+    m = na_janela(D, "mar_frente", JANELA_MOTOR)[0] / na_janela(L, "mar_frente", JANELA_MOTOR)[0]
+    return R / Rl, V / Vl, m
+
+
 def fig_dose(DS, cores, rui, out, extras=()):
     # razao rodada/liso, pareada pela semente (rodada e liso com a MESMA semente). Ponto =
     # media sobre as n sementes; traco vertical fino = menor a maior semente; faixa cinza =
     # +-2 sigma/sqrt(n) em volta de 1 (incerteza da MEDIA sob efeito nulo), sigma = desvio
     # entre sementes combinado das doses rugosas; o veredito (media fora ou dentro da faixa)
-    # vai so para o terminal. D_b e o motor na frente sairam (CRITERIOS_RUGOSIDADE.md §21.7).
+    # vai so para o terminal. D_b saiu (CRITERIOS_RUGOSIDADE.md §21.7); o motor na frente
+    # voltou com 4 sementes (§26).
     if not extras:
         return fig_dose_uma_semente(DS, cores, rui, out)
     sem = [razoes(DS)] + [razoes(E) for E in extras]
     n = len(sem)
-    titulos = [r"(a) raio $R_{99}/R_{99}^{\rm liso}$", r"(b) expansão $\dot R/\dot R^{\rm liso}$"]
+    titulos = [
+        r"(a) raio $R_{99}/R_{99}^{\rm liso}$",
+        r"(b) expansão $\dot R/\dot R^{\rm liso}$",
+        r"(c) motor na frente $|a_{\rm mar}|/|a_{\rm mar}|^{\rm liso}$",
+    ]
     rug = [D for D in DS[1:] if D["geo"]["tipo"] == "rede"]
     ordem = [DS[0]] + rug
     xs = np.array([phi(D) for D in ordem])
-    fig, ax = plt.subplots(1, 2, figsize=(6.0, 2.8), constrained_layout=True, sharey=True)
+    fig, ax = plt.subplots(1, 3, figsize=(8.6, 2.8), constrained_layout=True)
     lim = [1.0, 1.0]
-    for k, a, tit in zip([0, 1], ax, titulos):
+    for k, a, tit in zip([0, 1, 2], ax, titulos):
         V = np.array([[S[D["nome"]][k] for S in sem] for D in rug])
         sig = float(np.sqrt(np.mean(np.var(V, axis=1, ddof=1))))
         meia = 2 * sig / np.sqrt(n)
@@ -509,7 +523,8 @@ def fig_dose(DS, cores, rui, out, extras=()):
             c = estilo(D, cores)["color"]
             m = v.mean()
             a.vlines(x, v.min(), v.max(), color=c, lw=1.0, zorder=2)
-            lim = [min(lim[0], v.min(), 1 - meia), max(lim[1], v.max(), 1 + meia)]
+            if k < 2:
+                lim = [min(lim[0], v.min(), 1 - meia), max(lim[1], v.max(), 1 + meia)]
             cheio = D["geo"] is None or abs(m - 1) > meia
             a.plot(x, m, "o", color=c, ms=6, mew=1.4, zorder=3)
             a.annotate(D["nome"], (x, m), xytext=(7, 0), textcoords="offset points",
@@ -522,8 +537,36 @@ def fig_dose(DS, cores, rui, out, extras=()):
         a.invert_xaxis()
         a.set_xlim(1.03, min(xs) - 0.08)
         print(f"  {tit}: n = {n} sementes, sigma = {sig:.4f}")
-    ax[0].set_ylim(min(0.78, lim[0] - 0.02), max(1.16, lim[1] + 0.02))
+    for a in ax[:2]:
+        a.set_ylim(min(0.78, lim[0] - 0.02), max(1.16, lim[1] + 0.02))
+    ax[2].set_ylim(0.3, 1.16)
     salva(fig, out, "fig_serie_dose")
+
+
+def fig_atrito(DS, extras, r4, cores, out):
+    """Controle de atrito (§23): R99(t) do liso, do R4 (liso + atrito casado ao R3) e do R3,
+    media das sementes. O R4 colado ao liso mostra que o atrito nao explica a perda do R3."""
+    sem = [DS] + list(extras)
+    tg = np.arange(0.5, 50.01, 0.5)
+
+    def curva(Ds):
+        return np.mean([np.interp(tg, *serie(D, "r99")) for D in Ds], 0)
+
+    lisos = [S[0] for S in sem]
+    r3 = [[D for D in S if D["nome"] == "R3"][0] for S in sem]
+    for i, nome in enumerate(["raio", "expansao"]):
+        p3 = np.mean([1 - razao_par(D, L)[i] for D, L in zip(r3, lisos)])
+        p4 = np.mean([1 - razao_par(D, L)[i] for D, L in zip(r4, lisos)])
+        print(f"  atrito {nome}: R3 -{100 * p3:.1f}%, R4 -{100 * p4:.1f}% ({100 * p4 / p3:.0f}% da perda)")
+    fig, ax = plt.subplots(figsize=(3.6, 2.8), constrained_layout=True)
+    ax.plot(tg, curva(lisos), "k-", lw=1.4, label="liso")
+    ax.plot(tg, curva(r4), "k--", lw=1.4, label="R4: liso + atrito do R3")
+    ax.plot(tg, curva(r3), "-", color=cores["R3"], lw=1.4, label="R3: pilares")
+    ax.set_xlabel(r"$t$")
+    ax.set_ylabel(r"raio $R_{99}$")
+    ax.set_title(f"controle de atrito, média de {len(sem)} sementes", loc="left", fontsize=8)
+    ax.legend(loc="upper left", fontsize=7)
+    salva(fig, out, "fig_serie_atrito")
 
 
 def fig_dose_uma_semente(DS, cores, rui, out):
@@ -559,19 +602,28 @@ def fig_lideres(DS, cores, out, extras=()):
     fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.8), constrained_layout=True)
     for j, D in enumerate(DS):
         st = estilo(D, cores)
-        t, m, e = media_sementes(sem, j, "n_lid_ativo")
-        faixa(ax[0], t[t > 0], m[t > 0], e[t > 0], st, D["nome"])  # em t=0 u=0
-        t, m, _ = media_sementes(sem, j, "n_lid")
-        ax[0].plot(t, m, color=st["color"], ls=":", lw=0.9, alpha=0.6)
+        fr = []
+        for Dk in sem:
+            t, lid = serie(Dk[j], "n_lid")
+            _, at = serie(Dk[j], "n_lid_ativo")
+            t, lid, at = np.asarray(t), np.asarray(lid, float), np.asarray(at, float)
+            w = (t >= 30.0) & (t <= 50.0)
+            fr.append(100.0 * (1.0 - at[w].sum() / lid[w].sum()))
+        e = np.std(fr, ddof=1) if len(fr) > 1 else 0.0
+        ax[0].bar(j, np.mean(fr), yerr=e, capsize=3, color=st["color"])
         t, m, e = media_sementes(sem, j, "mar_frente")
         faixa(ax[1], t[t > 0], m[t > 0], e[t > 0], st, D["nome"])
-    ax[0].plot([], [], ":", color="0.4", lw=0.9, label="todas as vivas na frente")
-    ax[0].set_title(r"(a) líderes que avançam ($r \geq 0.7R_{99}$, $u_r \geq 0.02$)", loc="left", fontsize=8)
-    ax[1].set_title(rf"(b) motor na frente ({N_FRENTE} vivas mais externas)", loc="left", fontsize=8)
-    for a in ax:
-        a.set_xlabel(r"$t$")
+    ax[0].set_xticks(range(len(DS)), [D["nome"] for D in DS])
+    ax[0].set_ylim(0, 100)
+    ax[0].set_ylabel("partículas da frente paradas (%)")
+    ax[0].set_title(
+        "(a) partículas na frente ($r \\geq 0.7R_{99}$) que não avançam\n($u_r < 0.02$), média em $t \\in [30, 50]$",
+        loc="left", fontsize=8,
+    )
+    ax[1].set_title("(b) motor na frente (partículas mais externas)", loc="left", fontsize=8)
+    ax[1].set_xlabel(r"$t$")
     ax[1].set_ylabel(r"$|a_{\rm mar}|$ mediano")
-    ax[0].legend(loc="upper right")
+    ax[1].legend(loc="upper left")
     fig.suptitle(f"média de {len(sem)} sementes", fontsize=7.5)
     salva(fig, out, "fig_serie_lideres")
 
@@ -781,6 +833,9 @@ def main():
             extras.append(
                 [mede_run(n, r, geos_k if i == 0 else {}, a.refaz) for i, (n, r) in enumerate(lista_k)]
             )
+    r4 = []
+    if not a.runs and len(extras) == len(series_extra) and all(completo(r) for r in R4):
+        r4 = [mede_run("R4", r, {}, a.refaz) for r in R4]
     rui = ruido()
     print(f"ruído entre realizações: R99 {100 * rui[0]:.1f}%, dR/dt {100 * rui[1]:.1f}%")
 
@@ -794,6 +849,8 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     fig_crescimento(DS, cores, a.out, extras)
     fig_dose(DS, cores, rui, a.out, extras)
+    if r4:
+        fig_atrito(DS, extras, r4, cores, a.out)
     fig_lideres(DS, cores, a.out, extras)
     fig_quimica(DS, cores, a.out, extras)
     fig_painel(DS, a.out)

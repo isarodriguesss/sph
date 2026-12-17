@@ -708,6 +708,12 @@ conda install mpi4py -c conda-forge
 > cubico `P2R23_bolsao[_s2..s5]`. Em `runs/rugosidade` ficou SO a serie do baseline (`R1a`, `R2a`,
 > `R3a`, `R4`, 4 sementes); em `runs/swarm`, o liso `P2R23_bolsao[_sN]_wendland` e o restante da
 > lista acima. `plots/painel_variantes.py` nao roda mais (lia os arranjos apagados).
+>
+> **QUADROS APAGADOS (2026-12-17, decisao da usuaria):** em `runs/swarm`, TODAS as rodadas exceto o
+> liso do baseline (`P2R23_bolsao[_sN]_wendland`) perderam os HDF5 (811 arquivos, ~10 GB). Ficaram
+> `log.csv`, `main_output/main.log`/`main.info`, o snapshot de `main.py`/`src/`, os `CRITERIOS.md` e
+> os png. Qualquer pos-processamento por particula dessas rodadas (frames, `fig_tese`, `lit_rank`,
+> `plot_trajetoria`, tocos da #108) exige rodar de novo. `runs/rugosidade` esta intacto.
 
 > **LIMPEZA DE CODIGO (2026-09-14, pedido da usuaria).** O codigo passou a conter SO o baseline
 > P2 (+ o parametro `KERNEL`/`H_FACTOR` do teste P2W). `main.py` 1965 -> ~660 linhas,

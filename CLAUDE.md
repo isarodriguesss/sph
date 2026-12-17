@@ -700,6 +700,14 @@ conda install mpi4py -c conda-forge
 > `R2_lambda20`, `V1_pilares`, `R1pp_doador_REPROVADO`). As licoes que as citam continuam valendo
 > como registro; os dados nao existem mais. Ficaram a serie P2R, P2_fillerdonor, P2_t100, P2W_t100,
 > C4, E5, E11_t100, os `_verif_*` e os `*_REPROVADO` do liso.
+>
+> **SEGUNDA LIMPEZA (2026-12-17, disco cheio, decisao da usuaria):** mais 41 rodadas, 8.9 GB —
+> rugosidade com kernel cubico (`R1c_bolsao`, `R1pp_bolsao`, `R2_bolsao`, `R2c_bolsao` com sementes,
+> `R1_aleatorio`, `R1_centrado`, `R2_bolsao_5t`), os arranjos alternativos com Wendland
+> (`R1c`, `R1pp`, `R2`, `R2c` `_bolsao[_sN]_wendland`; numeros no §21.9 dos criterios) e o liso
+> cubico `P2R23_bolsao[_s2..s5]`. Em `runs/rugosidade` ficou SO a serie do baseline (`R1a`, `R2a`,
+> `R3a`, `R4`, 4 sementes); em `runs/swarm`, o liso `P2R23_bolsao[_sN]_wendland` e o restante da
+> lista acima. `plots/painel_variantes.py` nao roda mais (lia os arranjos apagados).
 
 > **LIMPEZA DE CODIGO (2026-09-14, pedido da usuaria).** O codigo passou a conter SO o baseline
 > P2 (+ o parametro `KERNEL`/`H_FACTOR` do teste P2W). `main.py` 1965 -> ~660 linhas,

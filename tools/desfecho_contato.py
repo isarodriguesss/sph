@@ -18,7 +18,11 @@ para o fim, deslocamento maximo de indice comum 5-7 dx = movimento real).
     python tools/desfecho_contato.py runs/rugosidade/R1_lambda28
 
 DEFINICOES, fixadas antes de olhar o resultado:
-  lider        (~filler) & (rho_b >= 0.1) & (r >= 0.7*r99), igual a `_alarga_rastro`
+  lider        padrao (--lider fixo): as N_FIX = 20 vivas mais externas de cada quadro, a mesma
+               populacao da medida do motor na frente (licao #110, CRITERIOS §24). A definicao
+               antiga (--lider faixa: (~filler) & (rho_b >= 0.1) & (r >= 0.7*r99), igual a
+               `_alarga_rastro`) engloba quase toda a frente quando ela e compacta (R3) e nao
+               compara doses diferentes (CRITERIOS §24).
   d_surf       distancia ao centro de pilar mais proximo menos R_p
   em contato   d_surf < LIM dx. **A VARREDURA DO LIMIAR E OBRIGATORIA, nao escolha livre**
                (licao #68): o efeito e de curto alcance, entao a razao tem de CRESCER quando o
@@ -44,6 +48,8 @@ DX = 14.0 / 260.0
 R_MIN_FRAC = 0.7
 LINK = 6.0
 PARADA_FRAC = 0.25
+N_FIX = 20
+MODO = "fixo"
 
 
 def frames(run):
@@ -68,14 +74,22 @@ def lideres(d):
     rb, fil = d["rho_b_grown"], d["is_filler"] > 0.5
     r = np.hypot(d["x"], d["y"])
     r99 = float(np.percentile(r[(rb >= 0.1) | fil], 99))
-    return np.where((~fil) & (rb >= 0.1) & (r >= R_MIN_FRAC * r99))[0], r, r99
+    if MODO == "faixa":
+        return np.where((~fil) & (rb >= 0.1) & (r >= R_MIN_FRAC * r99))[0], r, r99
+    viva = np.where((~fil) & (rb >= 0.1))[0]
+    return viva[np.argsort(r[viva])[-N_FIX:]], r, r99
 
 
 def main():
+    global MODO, N_FIX
     p = argparse.ArgumentParser()
     p.add_argument("run")
     p.add_argument("--lim", type=float, default=1.0, help="limiar de contato, em dx")
+    p.add_argument("--lider", choices=("fixo", "faixa"), default="fixo",
+                   help="fixo: as --n vivas mais externas; faixa: r >= 0.7 R99 (antiga)")
+    p.add_argument("--n", type=int, default=N_FIX, help="tamanho da populacao fixa")
     a = p.parse_args()
+    MODO, N_FIX = a.lider, a.n
 
     meta = json.load(open(os.path.join(a.run, "main_output", "pilares.json")))
     C = np.asarray(meta["centros"])

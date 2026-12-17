@@ -2064,5 +2064,8 @@ seus números não devem ser comparados entre doses.
 4. Desvio lateral (arco azimutal) não foi resumido entre sementes; na semente 1 do R3 o arco do líder em
    contato é menor que o do livre (0.18 x 0.54 dx), coerente com parada e não com deflexão.
 
+A ferramenta passou a usar a população fixa por padrão (`--lider fixo`, `--n 20`); `--lider faixa`
+reproduz a definição antiga bit a bit.
+
 Junto com o R4 (§23.6), fecha o mecanismo da frenagem: os pilares atrapalham por bloqueio — o contato
 direto para a ponta, e a dose aumenta quantas pontas tocam.

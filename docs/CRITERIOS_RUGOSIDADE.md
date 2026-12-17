@@ -1995,3 +1995,29 @@ praticamente toda a frenagem do R3 (os pilares atrapalham por bloqueio e desvio,
 
 Os de qualquer rodada lisa do baseline: pares < 0.05 dx crescendo entre quadros, ou iterações por
 unidade de t acima de 1.5× o liso da mesma semente no mesmo t.
+
+### 23.6 RESULTADO — R4 (`runs/rugosidade/R4_bolsao[_sN]_wendland`, 2026-12-16)
+
+As 4 completaram t = 50, sem pares próximos e sem colapso de `dt` (iterações 2600–4000, dentro da
+variação do próprio liso, 2600–4400).
+
+| | sementes 1–4 | média | predição | |
+|---|---|---:|---|---|
+| `R99` R4 / liso | 0.986 0.982 0.993 0.989 | **0.988 ± 0.005** | 0.98–1.00 | confirmada |
+| `dR/dt` R4 / liso | 1.002 0.916 0.921 0.958 | **0.949 ± 0.040** | 0.97–1.00 | no limiar de refutação (< 0.95) |
+
+A expansão saiu na borda do critério de refutação (0.949 contra 0.95). A dispersão entre sementes
+é alta (σ = 0.040, faixa da média ±0.040), e com ela a média é compatível com 0.97–1.00 a pouco mais
+de um desvio. Registra-se como **não confirmada**: o atrito casado pode frear a expansão um pouco mais
+que o −1.1% linear, e só mais sementes separariam isso do ruído.
+
+**Partição da frenagem do R3 (§7):**
+
+| | R3 / liso | R4 / liso | fração da perda explicada pelo atrito, (1 − R4)/(1 − R3) |
+|---|---:|---:|---:|
+| `R99` | 0.792 | 0.988 | **6%** |
+| `dR/dt` | 0.637 | 0.949 | **14%** |
+
+Mesmo no limite mais desfavorável (a expansão), o atrito casado explica no máximo cerca de um sétimo
+da perda. **A frenagem do R3 é dominada pela geometria: os pilares atrapalham por bloqueio e desvio
+dos braços, não por atrito.** Com isso a série R1–R4 do pré-registro (§1, §7) está completa.

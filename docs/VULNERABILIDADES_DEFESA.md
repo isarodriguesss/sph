@@ -11,6 +11,12 @@ Cada ponto traz:
 - **a resposta disponível**, com a evidência que já existe;
 - **o que falta**, quando a resposta ainda é fraca.
 
+Estado (marcado no título de cada item e na coluna "estado" da seção 9):
+- **CORRIGIDO:** a causa foi removida do código ou da documentação.
+- **FECHADO:** medido e de baixo impacto; fica só a declaração na tese.
+- **EM CURSO:** a correção existe e falta a medida ou a rodada que a confirma.
+- sem marca: aberto.
+
 Gravidade:
 - **Alta:** pode comprometer uma conclusão se não houver resposta preparada.
 - **Média:** exige explicação, mas não derruba resultado.
@@ -22,7 +28,7 @@ A seção 8 compara o capítulo de metodologia da tese com o código. A seção 
 
 ## 1. Numérica SPH
 
-### 1.1 Não há estudo de convergência em resolução — **Alta**
+### 1.1 Não há estudo de convergência em resolução — **Alta — EM CURSO** (4 rodadas a 1.5× na fila, depois da `_v2`)
 
 **Onde:** `main.py`, `x_dim = y_dim = 261` em `[-7, 7]²`, `dx = 0.0538`, `H_FACTOR = 1.92`. Todas as
 rodadas da tese usam esta resolução.
@@ -77,7 +83,7 @@ pode mudar a forma dos braços sem mudar o raio.
 *Refuta:* razão do raio fora de ± 0.05 da média `_v2` nas duas sementes. Nesse caso, a frenagem
 depende da resolução, e a conclusão quantitativa da série precisa de ressalva.
 
-### 1.2 O arrasto linear é integrado explicitamente com γ·dt acima de 1 — **Alta, verificar**
+### 1.2 O arrasto linear é integrado explicitamente com γ·dt acima de 1 — **Alta — CORRIGIDO** (arrasto implícito no baseline, 2026-12-17; série refeita como `_v2`)
 
 **Onde:** `LinearDrag` (`src/equations.py:433`), `γ_eff = γ(1 + 1.5 ρ_b²)`, de 60 a 150. Ele
 é somado em `au` e integrado por Euler explícito em `CustomEulerStep` (`src/scheme.py`). O `dt`
@@ -189,7 +195,7 @@ resolução (1.1) e das novas realizações do aleatório (5.5).
 Se mudar, é um achado que precisa ser corrigido antes da defesa. Ancoragem: estabilidade de
 termo rígido em integrador explícito (Liu §4.2; Violeau §5).
 
-### 1.3 A viscosidade artificial lê o surfactante como velocidade do som — **Média**
+### 1.3 A viscosidade artificial lê o surfactante como velocidade do som — **Média — CORRIGIDO** (surfactante renomeado para `c_s`, `cs` = `c0`, 2026-12-17)
 
 **Onde:** `MomentumEquation` do PySPH (`src/scheme.py:198`) usa `cij = 0.5(d_cs + s_cs)` no termo
 de Monaghan. Neste projeto, `cs` é o ramnolipídeo.
@@ -246,7 +252,7 @@ idêntica, aponta no mesmo sentido.
 extremo da série. Aqui não foi conferido antes. A decisão vem da série refeita com o esquema final
 (4 sementes), que já é o próximo passo pelo item 1.2.
 
-### 1.4 Difusão explícita sem limite difusivo no `dt` — **Média**
+### 1.4 Difusão explícita sem limite difusivo no `dt` — **Média — FECHADO** (picos raros, `dt` médio sempre abaixo do limite)
 
 **Onde:** `SurfactantEquation` e `OxigenConsumption` (Laplaciano de Brookshaw), integrados
 explicitamente.
@@ -568,7 +574,7 @@ escala, então a limitação é desta arquitetura, não do método.
 
 **O que falta:** corrigir a tabela do §7 (`c0`).
 
-### 2.6 O gate da Marangoni depende de `|∇ρ_b|` com faixa diferente da documentada — **Média**
+### 2.6 O gate da Marangoni depende de `|∇ρ_b|` com faixa diferente da documentada — **Média — CORRIGIDO** (documentação alinhada ao código: Frente 3 do CLAUDE.md, 2026-12-17)
 
 **Onde:** `MarangoniForce.__init__`, `grad_low = 0.15, grad_high = 0.5` (o scheme usa o padrão). A
 Frente 3 do CLAUDE.md diz `[0.05, 0.6]`.
@@ -578,9 +584,10 @@ Frente 3 do CLAUDE.md diz `[0.05, 0.6]`.
 - O filler nasce com `ρ_b ≥ 0.4` (`FILLER_RHO_B_FLOOR`) e define "interface" onde não há células.
 - A lição #61 mediu que a contaminação muda o gate médio em só 7.5%, porque o smoothstep satura.
 
-**O que falta:** alinhar a documentação ao código.
+**Feito (2026-12-17):** a Frente 3 do CLAUDE.md passou a dizer [0.15, 0.5]. A contaminação pelo
+filler continua e é a da lição #61.
 
-### 2.7 A direção do flagelo é normalizada mesmo com gradiente nulo — **Média**
+### 2.7 A direção do flagelo é normalizada mesmo com gradiente nulo — **Baixa — FECHADO** (não atinge as líderes; correção opcional)
 
 **Onde:** `FlagellarForce.post_loop`, `mag = |∇cs| + 1e-9`, `a = −f0·gate·∇cs/mag`.
 
@@ -924,7 +931,7 @@ reproduzir a referência?"
   halo.
 - Nenhum resultado de rugosidade é apresentado como correção de defeito do modelo liso (§1).
 
-### 5.2 Escala do pilar — **Alta**
+### 5.2 Escala do pilar — **Alta — EM CURSO** (escala e desvio antes do contato medidos; refazer o desvio na `_v2`)
 
 **Onde:** o pilar tem 10 dx de diâmetro, aproximadamente a largura de um braço.
 `docs/REVISAO_RUGOSIDADE_SIMULACAO.md` §3 registra que, pela ancoragem de 2.1, isso daria pilares
@@ -1106,7 +1113,7 @@ registradas, e o protocolo exige o registro. Apresentar como rigor, não como fa
 
 ## 7. Código, dados e reprodutibilidade
 
-### 7.1 Divergências entre código e documentação — **Média**
+### 7.1 Divergências entre código e documentação — **Média — CORRIGIDO em parte** (tabela do §7 e Frente 3 feitas; falta renomear `OxigenConsumption`)
 
 | item | código | documento |
 |---|---|---|
@@ -1269,24 +1276,25 @@ contradição em escolha declarada.
 
 | # | ponto | gravidade | estado da resposta | ação |
 |---|---|---|---|---|
-| 1.2 | arrasto explícito com γ·dt > 1 | alta | medido em 4 sementes: raio estável (+0.014), expansão +0.062 | adotar o implícito e refazer a série |
-| 1.1 | sem convergência em resolução | alta | média: argumento pareado | 1 par liso + R3 a 1.5× |
+| 1.2 | arrasto explícito com γ·dt > 1 | alta | **CORRIGIDO**: implícito adotado; 4 sementes: raio +0.014, expansão +0.062 | série `_v2` rodando; refazer as medidas nela |
+| 1.1 | sem convergência em resolução | alta | **EM CURSO**: predição pré-registrada; 4 rodadas a 1.5× na fila | rodar depois da `_v2` |
 | 3.1 | colônia construída, não crescida | alta | média | figura OSM0 × baseline e frase de método |
 | 4.1 | largura do braço é parâmetro | alta | média | separar o que é física do que é reconstrução |
 | 5.5 | aleatório com 1 realização | alta | fraca | mais realizações ou tirar da defesa |
-| 5.2 | escala do pilar | alta | boa: pilar 4-6 mm, escala dos obstáculos de Kotian et al.; desvio antes do contato medido (+12° fora do kernel, detecção ~2.4-6 mm contra 5 mm), por −∇c_s | refazer na série `_v2` |
+| 5.2 | escala do pilar | alta | **EM CURSO** — boa: pilar 4-6 mm, escala dos obstáculos de Kotian et al.; desvio antes do contato medido (+12° fora do kernel, detecção ~2.4-6 mm contra 5 mm), por −∇c_s | refazer na série `_v2` |
 | 2.1 | escala física | alta | boa: tabela dx ↔ mm, t ↔ h e parâmetros convertidos; braços e halo na ordem certa; difusividades 6-23× acima das moleculares; crescimento lento demais | declarar como efetivas; ver 3.1 |
+| 2.6 | gate da Marangoni documentado errado | média | **CORRIGIDO** (documentação) | — |
 | 2.2 | Marangoni × osmótico | alta | boa (#85) | frase pronta ligando a §24 |
 | 2.3 / 2.4 | teto de `cs`; sem seleção de escala | alta | boa (#106-G) | usar a formulação já redigida |
 | 3.5 | colonização sem base biológica | alta | boa (§21.11) | declarar a dependência da ordem R1 > R2 |
 | 5.1 | Pass L sem critério atingido | alta | boa | citar a decisão e o desenho pareado |
-| 1.3 | `cs` como velocidade do som | média | corrigido por renome; 1 semente inconclusiva (raio +0.039 numa semente extrema, expansão igual) | entra na série refeita |
-| 1.4 | difusão sem limite no `dt` | média | boa: picos raros, `dt` médio sempre abaixo | declarar |
+| 1.3 | `cs` como velocidade do som | média | **CORRIGIDO** por renome; 1 semente inconclusiva (raio +0.039 numa semente extrema, expansão igual) | entra na série refeita |
+| 1.4 | difusão sem limite no `dt` | média | **FECHADO** — picos raros, `dt` médio sempre abaixo | declarar |
 | 2.9 | ruído sin(8θ) congelado | média | boa (#107) | declarar no método |
-| 7.1 | código × documentação | média | feito (tabela do §7) | renomear `OxigenConsumption` |
+| 7.1 | código × documentação | média | **CORRIGIDO em parte**: tabela do §7 e gate da Marangoni (2.6) | renomear `OxigenConsumption` |
 | 1.6b | momento não conservado | média | boa: viscosidade fora de ação e reação em 0.2-1.7% | viscosidade simétrica (opcional) |
 | 4.2 | massa criada por inserção | média | medida: 10% da colônia no liso, 22% no R3 (cresce com a dose) | comparar só grandezas das vivas; inserção conservativa opcional |
-| 2.7 | flagelo com direção aleatória | baixa (fechado) | medido: 6-21% das flageladas, mas 0 das 20 líderes em 31/36 amostras | declarar; correção opcional |
+| 2.7 | flagelo com direção aleatória | baixa | **FECHADO** — medido: 6-21% das flageladas, mas 0 das 20 líderes em 31/36 amostras | declarar; correção opcional |
 | 8 | metodologia × código (sinal do flagelo, arrasto ausente, osmótica inexistente) | alta | — | reescrever as equações do capítulo (8.6) |
 | demais | | média/baixa | documentadas | declarar |
 
@@ -1294,7 +1302,8 @@ contradição em escolha declarada.
 1. ~~Reescrever a tabela de parâmetros (§7.1)~~ (feito); corrigir o nome `OxigenConsumption`.
 2. ~~Contar `γ_eff·dt > 1` e o `dt` acima do limite difusivo~~ (feito, 1.2 e 1.4).
 3. Alinhar as equações do capítulo de metodologia ao código (seção 8): só texto, sem rodar nada.
-4. ~~Corrigir a colisão `cs` na viscosidade artificial~~ (feito por renome; falta o resultado do par).
-5. Arrasto implícito: semente 1 feita; faltam as sementes 2-4 do liso e do R3 (6 rodadas).
-6. Convergência em resolução num par liso + R3 (duas rodadas longas).
+4. ~~Corrigir a colisão `cs` na viscosidade artificial~~ (feito por renome; par da semente 1 medido).
+5. ~~Arrasto implícito: sementes 2-4~~ (feito; adotado no baseline). Série `_v2` com as duas
+   correções rodando; refazer nela 1.6b, 2.7, 4.2, 5.2 e a dose da lição #111.
+6. Convergência em resolução num par liso + R3 (na fila, depois da `_v2`).
 7. Decidir o destino do arranjo aleatório.

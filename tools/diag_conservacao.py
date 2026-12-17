@@ -1,5 +1,6 @@
 """Tres medicoes offline para a defesa (docs/VULNERABILIDADES_DEFESA.md 2.7, 1.6b e 4.2).
 
+  lideres  : o mesmo nas 20 vivas mais externas e nas flageladas a < 3 dx de um pilar
   flagelo  : fracao das celulas no gate do flagelo com |grad cs| desprezivel, e se a direcao
              -grad cs delas aponta para fora (como deveria) ou fica aleatoria
   momento  : quanto a ViscousForce entre particulas de fluido se afasta de acao e reacao,
@@ -9,7 +10,7 @@
 Le so os quadros e o log.csv; nao roda simulacao. Recalcula as somas SPH com o kernel da
 rodada (Wendland C2 ou cubico, lido do main.py) e a mesma formula do solver.
 
-Uso: python tools/diag_conservacao.py {flagelo,momento,massa} [run ...]
+Uso: python tools/diag_conservacao.py {flagelo,lideres,momento,massa} [run ...]
 """
 
 import glob
@@ -117,6 +118,58 @@ def flagelo(run):
     return out
 
 
+def pilares(run):
+    """Centros e raio dos pilares (pilares.json), ou None no liso."""
+    import json
+
+    f = os.path.join(run, "main_output", "pilares.json")
+    if not os.path.exists(f):
+        return None
+    j = json.load(open(f))
+    c = np.asarray(j["centros"], float)
+    return (c, float(j["raio"])) if len(c) else None
+
+
+def lideres(run, n_frente=20, perto_dx=3.0):
+    """Gradiente fraco entre as n_frente vivas mais externas e nas flageladas perto de pilar."""
+    wend = wendland(run)
+    geo = pilares(run)
+    dx = 14.0 / 260.0
+    out = []
+    for t, f in quadros(run):
+        a = load(f)["arrays"]["fluid"]
+        i, j = pares(a)
+        fil = a.is_filler > 0.5
+        k = ~fil[j]
+        i, j = i[k], j[k]
+        ddx, ddy = a.x[i] - a.x[j], a.y[i] - a.y[j]
+        r = np.hypot(ddx, ddy)
+        g = dwdr(r, a.h[i], wend) / np.maximum(r, 1e-12)
+        w = (a.m[j] / a.rho[j]) * (a.cs[j] - a.cs[i]) * g
+        mag = np.hypot(np.bincount(i, w * ddx, len(a.x)), np.bincount(i, w * ddy, len(a.x)))
+        rb = a.rho_b_grown
+        viva = (~fil) & (rb >= 0.1)
+        gate = (~fil) & (rb >= 0.2) & (rb <= 0.6)
+        fraco = mag < 1e-2 * G_REF
+        rr = np.hypot(a.x, a.y)
+        iv = np.flatnonzero(viva)
+        lid = iv[np.argsort(rr[iv])[-n_frente:]]
+        lg = lid[gate[lid]]
+        q = dict(t=t, n_lid_gate=len(lg), lid_fracos=int(fraco[lg].sum()))
+        if geo is not None:
+            c, rp = geo
+            d, _ = cKDTree(c).query(np.c_[a.x, a.y])
+            perto = gate & (d - rp < perto_dx * dx)
+            longe = gate & ~(d - rp < perto_dx * dx)
+            q.update(
+                n_perto=int(perto.sum()),
+                f_perto=float(np.mean(fraco[perto])) if perto.any() else np.nan,
+                f_longe=float(np.mean(fraco[longe])) if longe.any() else np.nan,
+            )
+        out.append(q)
+    return out
+
+
 def momento(run):
     wend = wendland(run)
     mu = num(run, "mu", 0.020)
@@ -170,7 +223,7 @@ def massa(run):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("flagelo", "momento", "massa"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("flagelo", "lideres", "momento", "massa"):
         raise SystemExit(__doc__)
     modo = sys.argv[1]
     runs = sys.argv[2:] or SERIE
@@ -187,6 +240,18 @@ def main():
                 f"| colonia {m['n_col']} part., massa {m['m_col']:.2f}: inserida = "
                 f"{100 * m['m_ins'] / m['m_col']:.1f}% da massa da colonia"
             )
+        elif modo == "lideres":
+            for q in lideres(r):
+                extra = (
+                    f"  flageladas perto de pilar (< 3 dx): {q['n_perto']:4d}, fracas "
+                    f"{100 * q['f_perto']:.0f}% | longe: fracas {100 * q['f_longe']:.0f}%"
+                    if "n_perto" in q
+                    else ""
+                )
+                print(
+                    f"{nome:30s} t={q['t']:5.1f}  lideres no gate {q['n_lid_gate']:2d}/20, "
+                    f"com gradiente fraco {q['lid_fracos']}{extra}"
+                )
         elif modo == "flagelo":
             for q in flagelo(r):
                 print(

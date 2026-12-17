@@ -455,6 +455,26 @@ espúrio que depende da dose.
 `f = −f₀·g_F(ρ_b)·n̂·min(1, |∇c_s|/g_min)` com `g_min ≈ 0.01 g_ref`. Mantém a magnitude constante
 onde há direção (a escolha da Frente 5) e a anula onde não há. Exige um par liso + R3 de teste.
 
+**Contagem nas líderes e perto dos pilares** (`tools/diag_conservacao.py lideres`, liso, R1 e R3,
+4 sementes, t ≈ 20, 35 e 50; 36 amostras):
+
+- **Líderes** (as 20 vivas mais externas, as das métricas da tese): com gradiente fraco, **0 em
+  31 das 36 amostras e 1 de 20 nas outras 5**. As células que definem raio, expansão, pontas
+  paradas e motor andam com direção de verdade.
+- **Perto dos pilares** (flageladas a menos de 3 dx da superfície): a fração fraca é a mesma de
+  longe (R3: 9-21% perto contra 11-26% longe). O pilar não concentra o problema.
+- A fração maior nos rugosos vem de haver mais células flageladas no corpo da colônia (R3: ~1000
+  no gate em t = 50, contra ~480 no liso), onde o campo de `c_s` é plano.
+
+**Conclusão: não precisa de correção para as conclusões da tese.** O movimento de direção
+aleatória fica no interior da colônia, onde o arrasto o amortece, e não toca as células da frente.
+Declarar com o número: "nas 20 células mais externas, o gradiente que orienta o flagelo é
+definido em mais de 99% das amostras". A correção acima fica como melhoria opcional do modelo.
+
+**Observação lateral:** no R3, em t = 50, só 7-12 das 20 líderes estão no gate do flagelo (contra
+17-20 no liso e no R1): as outras têm `ρ_b` fora de [0.2, 0.6] e são movidas só pela Marangoni.
+Combina com a §24 (pontas paradas no contato) e merece uma linha no capítulo de resultados.
+
 ### 2.8 Arrasto, viscosidade e decaimento sem fundamentação — **Média**
 
 **Arrasto.**
@@ -1036,7 +1056,7 @@ contradição em escolha declarada.
 | 7.1 | código × documentação | média | feito (tabela do §7) | renomear `OxigenConsumption` |
 | 1.6b | momento não conservado | média | boa: viscosidade fora de ação e reação em 0.2-1.7% | viscosidade simétrica (opcional) |
 | 4.2 | massa criada por inserção | média | medida: 10% da colônia no liso, 22% no R3 (cresce com a dose) | comparar só grandezas das vivas; inserção conservativa opcional |
-| 2.7 | flagelo com direção aleatória | média→alta | medido: 6-21% das flageladas, mais nos rugosos | escalar a força pelo gradiente abaixo de `g_min` + par de teste |
+| 2.7 | flagelo com direção aleatória | baixa (fechado) | medido: 6-21% das flageladas, mas 0 das 20 líderes em 31/36 amostras | declarar; correção opcional |
 | 8 | metodologia × código (sinal do flagelo, arrasto ausente, osmótica inexistente) | alta | — | reescrever as equações do capítulo (8.6) |
 | demais | | média/baixa | documentadas | declarar |
 

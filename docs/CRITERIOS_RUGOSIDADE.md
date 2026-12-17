@@ -2021,3 +2021,48 @@ que o −1.1% linear, e só mais sementes separariam isso do ruído.
 Mesmo no limite mais desfavorável (a expansão), o atrito casado explica no máximo cerca de um sétimo
 da perda. **A frenagem do R3 é dominada pela geometria: os pilares atrapalham por bloqueio e desvio
 dos braços, não por atrito.** Com isso a série R1–R4 do pré-registro (§1, §7) está completa.
+
+## 24. DESFECHOS DE CONTATO no baseline — R1, R2, R3 (2026-12-16, pós-processamento)
+
+Ferramenta: `tools/desfecho_contato.py` (§4, §15), sem mudança de método, nas 12 rodadas rugosas
+(4 sementes por dose). Contato = distância à superfície do pilar abaixo do limiar; PARADA = avanço radial
+no intervalo entre quadros abaixo de 0.25× a mediana dos líderes no mesmo intervalo; divisão e extinção
+no nível de grupo de líderes ligados a 6 dx.
+
+**Problema de composição na definição original de líder** (`r >= 0.7·R99`): no R3 a frente é compacta
+e essa faixa engloba quase toda ela — ~500 observações por rodada no R1 contra ~2050 no R3, com o avanço
+mediano dos "líderes livres" caindo de 2.7 dx para 0.15 dx por quadro, incompatível com a expansão
+medida no R3 (64% do liso). A comparação entre doses com essa definição mede quem é contado como líder,
+não o contato. Por isso o resultado abaixo usa uma **população fixa: as 20 vivas mais externas de cada
+quadro** (a mesma da medida do motor na frente, licao #110). A definição original fica como registro;
+seus números não devem ser comparados entre doses.
+
+**Resultado (20 vivas mais externas, 4 sementes somadas):**
+
+| | R1 | R2 | R3 |
+|---|---:|---:|---:|
+| observações em contato a < 1 dx / < 3 dx | 1.3% / 16% | 2.9% / 39% | 7.5% / 72% |
+| P(parada \| contato < 1 dx) | 82% ± 12 (n = 11) | 77% ± 7 (n = 34) | 47% ± 5 (n = 100) |
+| P(parada \| livre) | 5.6% | 7.1% | 12.7% |
+| razão a 1 / 2 / 3 dx | 14.7 / 5.5 / 2.7× | 10.8 / 5.6 / 3.9× | 3.7 / 2.3 / 2.3× |
+| avanço por quadro, contato / livre (p50) | 0.20 / 3.68 dx | 0.10 / 3.23 dx | 0.35 / 2.31 dx |
+| deixa de ser líder, contato / livre | 36% / 10% | 51% / 17% | 58% / 22% |
+| divisões de grupo (junto a pilar, < 3 dx) | 48 (15 = 31%) | 54 (42 = 78%) | 45 (45 = 100%) |
+| extinções de grupo (junto a pilar) | 24 (5 = 21%) | 44 (34 = 77%) | 56 (52 = 93%) |
+
+**Leitura:**
+1. **O desfecho dominante do contato direto é a PARADA.** Um líder a menos de 1 dx de um pilar para em
+   47–82% das vezes, contra 6–13% dos livres, e avança 0.1–0.35 dx por quadro contra 2.3–3.7 dx. A razão
+   cresce quando o limiar aperta nas três doses (efeito de curto alcance, não composição — licao #68).
+2. **O que a dose muda é a FREQUÊNCIA do contato**, não tanto o efeito por contato: a fração do tempo dos
+   líderes a < 3 dx de um pilar vai de 16% a 72%. A queda da razão no R3 vem sobretudo do controle: com
+   72% das observações a < 3 dx, os "livres" também estão perto de parede e param mais (12.7%).
+3. **A perda dos braços é extinção de pontas junto aos pilares:** as extinções de grupo dobram de R1 para
+   R3 (24 → 56) e passam a ser quase todas junto a pilar (21% → 93%); as divisões ficam ~constantes
+   (45–54), mas também migram para junto dos pilares (31% → 100%). Os pilares dividem e matam as pontas;
+   com o vão de 6 dx do R3 nenhuma ponta passa sem tocar.
+4. Desvio lateral (arco azimutal) não foi resumido entre sementes; na semente 1 do R3 o arco do líder em
+   contato é menor que o do livre (0.18 x 0.54 dx), coerente com parada e não com deflexão.
+
+Junto com o R4 (§23.6), fecha o mecanismo da frenagem: os pilares atrapalham por bloqueio — o contato
+direto para a ponta, e a dose aumenta quantas pontas tocam.

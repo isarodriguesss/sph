@@ -36,6 +36,12 @@ import csv as _csv
 import numpy as np
 import h5py
 
+
+def chave(a, k):
+    """Surfactante: `c_s` nas rodadas a partir de 2026-12-17, `cs` nas anteriores."""
+    return "c_s" if k == "cs" and "c_s" in a else k
+
+
 GUARD = {
     "mean_v_min": 3e-4,
     "contrast_cs_min": 12.0,
@@ -242,7 +248,7 @@ def motor_from_hdf5(run):
         rb, am, cs, cn, isf, x, y = (
             g("rho_b_grown"),
             g("au_mar"),
-            g("cs"),
+            g(chave(a, "cs")),
             g("c_n"),
             g("is_filler"),
             g("x"),

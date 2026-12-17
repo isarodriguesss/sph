@@ -43,7 +43,7 @@ def create_initial_state(
     rho_b = np.clip(rho_b, 0, None)
     rho_b_grown_part = np.clip(rho_b.ravel(), 0, rho_max)
 
-    cs_part = np.clip(rho_b_grown_part * 0.1, 1e-9, None)
+    c_s_part = np.clip(rho_b_grown_part * 0.1, 1e-9, None)
     c_n_part = np.clip(1.0 - 0.8 * rho_b_grown_part, 1e-9, 1.0)
 
     fluid = get_particle_array(
@@ -56,7 +56,7 @@ def create_initial_state(
         ah=np.zeros_like(x_part),
         rho=rho_part,
         rho_b_grown=rho_b_grown_part,
-        cs=cs_part,
+        c_s=c_s_part,
         c_n=c_n_part,
         a_rho_b_grown=np.zeros_like(x_part),
         a_c_s=np.zeros_like(x_part),
@@ -92,7 +92,7 @@ def create_initial_state(
         m=m_solid,
         h=h_solid,
         rho=rho_solid,
-        cs=np.zeros_like(x_solid),
+        c_s=np.zeros_like(x_solid),
     )
 
     return [fluid, solid]

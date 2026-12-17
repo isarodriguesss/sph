@@ -15,6 +15,12 @@ import h5py
 import numpy as np
 from scipy.spatial import cKDTree
 
+
+def chave(a, k):
+    """Surfactante: `c_s` nas rodadas a partir de 2026-12-17, `cs` nas anteriores."""
+    return "c_s" if k == "cs" and "c_s" in a else k
+
+
 MU, GAMMA, BETA, F0, C0, ALPHA = 0.020, 60.0, 5.0, 3.0, 0.35, 0.12
 FLAG_LO, FLAG_HI = 0.2, 0.6
 MAR_LO, MAR_HI = 0.15, 0.5
@@ -65,6 +71,8 @@ def carrega(run, alvo):
             "au_mar",
         )
         d = {k: np.asarray(a[k], dtype=float) for k in ks}
+        # `cs` e o que o solver leu como velocidade do som; o surfactante e `c_s` nas novas
+        d["c_s"] = np.asarray(a[chave(a, "cs")], dtype=float)
         # runs anteriores a limpeza de 2026-09-14 ainda gravam as flags das series revertidas
         for k in ("is_matrix", "is_env"):
             d[k] = np.asarray(a[k], dtype=float) if k in a else np.zeros_like(d["x"])
@@ -130,7 +138,7 @@ def forcas(d, sel):
     # Marangoni: fonte/destino fora se filler nao-matriz
     fonte = (d["is_filler"][jj] < 0.5) | (d["is_matrix"][jj] > 0.5)
     dest = (d["is_filler"][sel] < 0.5) | (d["is_matrix"][sel] > 0.5)
-    dcs = (d["cs"][jj] - d["cs"][di]) * fonte
+    dcs = (d["c_s"][jj] - d["c_s"][di]) * fonte
     gcx, gcy = acc(vol * dcs * DX), acc(vol * dcs * DY)
     gate_m = (
         np.where(grb >= MAR_LO, smooth((grb - MAR_LO) / (MAR_HI - MAR_LO)), 0.0) * dest

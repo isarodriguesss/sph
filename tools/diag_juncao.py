@@ -43,6 +43,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import h5py
 
+
+def chave(a, k):
+    """Surfactante: `c_s` nas rodadas a partir de 2026-12-17, `cs` nas anteriores."""
+    return "c_s" if k == "cs" and "c_s" in a else k
+
+
 ARM_R0, ARM_R1 = 2.0, 3.0
 ARM_HALF_ANGLE = np.deg2rad(9)
 N_ARMS = 4
@@ -105,7 +111,7 @@ def load(fn):
     with h5py.File(fn, "r") as f:
         a = f["particles"]["fluid"]["arrays"]
         d = {
-            k: a[k][:]
+            k: a[chave(a, k)][:]
             for k in ("x", "y", "rho_b_grown", "cs", "c_n", "is_filler", "au_mar")
         }
         d["t"] = frame_time(f)

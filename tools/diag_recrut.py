@@ -36,6 +36,12 @@ import h5py
 import numpy as np
 from scipy.spatial import cKDTree
 
+
+def chave(a, k):
+    """Surfactante: `c_s` nas rodadas a partir de 2026-12-17, `cs` nas anteriores."""
+    return "c_s" if k == "cs" and "c_s" in a else k
+
+
 R_MAX = 3.6
 HOLE_RHO_B = 0.01
 QUORUM = 0.1
@@ -72,7 +78,7 @@ def load(fn):
     with h5py.File(fn, "r") as f:
         a = f["particles"]["fluid"]["arrays"]
         d = {
-            k: a[k][:]
+            k: a[chave(a, k)][:]
             for k in (
                 "x",
                 "y",

@@ -154,6 +154,8 @@ def main(argv):
         f = h5py.File(fn, "r")
         a = f["particles"]["fluid"]["arrays"]
         d = {k: np.array(a[k]) for k in a if np.array(a[k]).size}
+        if "c_s" in d:  # surfactante nas rodadas novas; `cs` e a velocidade do som
+            d["cs"] = d["c_s"]
         x, y, h = d["x"], d["y"], d["h"]
         vol = d["m"] / np.maximum(d["rho"], 1e-9)
         if lim is None:

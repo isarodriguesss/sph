@@ -148,6 +148,27 @@ colônia fica em 0.35-0.48, coincidentemente perto de `c0 = 0.35`. E a viscosida
 bit-a-bit ou dentro do ruído que nada muda. Melhor chegar à defesa com o bug corrigido do que
 explicado.
 
+**Correção implementada (2026-12-17), por renome.** O surfactante passou a se chamar `c_s` no
+solver (`src/equations.py`, `src/scheme.py`, `src/particles.py`, `main.py`), e `cs` voltou a ser o
+que o PySPH espera: a velocidade do som, fixa em `c0 = 0.35` em todas as partículas, inclusive nas
+inseridas (`filler_data`). O `MomentumEquation` do PySPH não foi tocado. Os 15 scripts de
+`tools/` e `plots/` que leem o surfactante foram adaptados para ler `c_s` nas rodadas novas e `cs`
+nas antigas (função `chave`), e os números das rodadas antigas não mudam (conferido com
+`diag_conservacao.py`).
+
+**A correção muda a física, então o baseline muda:** rodadas novas não reproduzem as anteriores
+bit-a-bit. Equivalência verificada: o código renomeado reproduz, até o arredondamento (diferença
+máxima de 1e-28 a 1e-16 na iteração 200), uma rodada feita com uma equação de momento que usa `c0`
+diretamente (versão intermediária, já removida). O teste abaixo foi rodado com essa versão e vale
+para o renome.
+
+*Teste pré-registrado (escrito antes de rodar):* liso `runs/swarm/P2R23_bolsao_wendland_viscc0` e
+R3 `runs/rugosidade/R3a_bolsao_wendland_viscc0`, semente 1, arrasto explícito, só esta correção. *Predição:* inerte. A viscosidade artificial é 2-3 ordens de grandeza menor que o arrasto
+e a Marangoni (#86-E), e na colônia `cs` ≈ 0.35-0.48 já está perto de `c0 = 0.35`. A razão R3/liso
+deve ficar dentro da diferença entre duas realizações (± 0.019 no raio, ± 0.04 na expansão) da
+explícita s1 (raio 0.768, expansão 0.617). *Refuta:* fora de ± 0.03 no raio ou ± 0.08 na
+expansão.
+
 ### 1.4 Difusão explícita sem limite difusivo no `dt` — **Média**
 
 **Onde:** `SurfactantEquation` e `OxigenConsumption` (Laplaciano de Brookshaw), integrados
@@ -1050,7 +1071,7 @@ contradição em escolha declarada.
 | 2.3 / 2.4 | teto de `cs`; sem seleção de escala | alta | boa (#106-G) | usar a formulação já redigida |
 | 3.5 | colonização sem base biológica | alta | boa (§21.11) | declarar a dependência da ordem R1 > R2 |
 | 5.1 | Pass L sem critério atingido | alta | boa | citar a decisão e o desenho pareado |
-| 1.3 | `cs` como velocidade do som | média | boa (inerte) | corrigir o bug e verificar |
+| 1.3 | `cs` como velocidade do som | média | corrigido por renome (`c_s`); teste do efeito rodando | registrar o resultado do par |
 | 1.4 | difusão sem limite no `dt` | média | boa: picos raros, `dt` médio sempre abaixo | declarar |
 | 2.9 | ruído sin(8θ) congelado | média | boa (#107) | declarar no método |
 | 7.1 | código × documentação | média | feito (tabela do §7) | renomear `OxigenConsumption` |
@@ -1064,7 +1085,7 @@ contradição em escolha declarada.
 1. ~~Reescrever a tabela de parâmetros (§7.1)~~ (feito); corrigir o nome `OxigenConsumption`.
 2. ~~Contar `γ_eff·dt > 1` e o `dt` acima do limite difusivo~~ (feito, 1.2 e 1.4).
 3. Alinhar as equações do capítulo de metodologia ao código (seção 8): só texto, sem rodar nada.
-4. Corrigir a colisão `cs` na viscosidade artificial e verificar (uma rodada curta).
+4. ~~Corrigir a colisão `cs` na viscosidade artificial~~ (feito por renome; falta o resultado do par).
 5. Arrasto implícito: semente 1 feita; faltam as sementes 2-4 do liso e do R3 (6 rodadas).
 6. Convergência em resolução num par liso + R3 (duas rodadas longas).
 7. Decidir o destino do arranjo aleatório.

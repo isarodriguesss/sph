@@ -100,7 +100,7 @@ def _render_frame(i, fpath, footprint, root="main_output"):
     data = load(fpath)
     fluid = data["arrays"]["fluid"]
     x, y = fluid.x, fluid.y
-    cs = fluid.cs
+    cs = fluid.c_s if "c_s" in fluid.properties else fluid.cs
     rho = (
         fluid.rho
     )  # empacotamento SPH: revela a estrutura dendritica (cristas de braço)

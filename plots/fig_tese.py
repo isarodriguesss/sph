@@ -35,6 +35,12 @@ from matplotlib.ticker import MultipleLocator
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 
+
+def chave(a, k):
+    """Surfactante: `c_s` nas rodadas a partir de 2026-12-17, `cs` nas anteriores."""
+    return "c_s" if k == "cs" and "c_s" in a else k
+
+
 DX = 0.0538
 KNN = 32
 CS_MIN, CS_MAX = 1e-3, 0.5
@@ -89,7 +95,7 @@ def carrega(f):
     with h5py.File(f, "r") as h:
         a = h["particles"]["fluid"]["arrays"]
         d = {
-            k: np.asarray(a[k], float)
+            k: np.asarray(a[chave(a, k)], float)
             for k in ("x", "y", "m", "rho", "rho_b_grown", "is_filler", "cs")
         }
     d["pilar"] = carrega_pilares(f)

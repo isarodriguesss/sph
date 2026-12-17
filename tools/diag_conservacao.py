@@ -37,6 +37,11 @@ T_AMOSTRA = (20.0, 35.0, 50.0)
 G_REF = 0.5 / 1.03  # cs_max / L_D_ext: escala do gradiente de cs na frente
 
 
+def surf(a):
+    """Surfactante: `c_s` nas rodadas a partir de 2026-12-17, `cs` nas anteriores."""
+    return a.c_s if "c_s" in a.properties else a.cs
+
+
 def txt(run):
     return open(os.path.join(run, "main.py")).read()
 
@@ -94,7 +99,7 @@ def flagelo(run):
         dx, dy = a.x[i] - a.x[j], a.y[i] - a.y[j]
         r = np.hypot(dx, dy)
         g = dwdr(r, a.h[i], wend) / np.maximum(r, 1e-12)
-        w = (a.m[j] / a.rho[j]) * (a.cs[j] - a.cs[i]) * g
+        w = (a.m[j] / a.rho[j]) * (surf(a)[j] - surf(a)[i]) * g
         gx = np.bincount(i, w * dx, len(a.x))
         gy = np.bincount(i, w * dy, len(a.x))
         rb = a.rho_b_grown
@@ -145,7 +150,7 @@ def lideres(run, n_frente=20, perto_dx=3.0):
         ddx, ddy = a.x[i] - a.x[j], a.y[i] - a.y[j]
         r = np.hypot(ddx, ddy)
         g = dwdr(r, a.h[i], wend) / np.maximum(r, 1e-12)
-        w = (a.m[j] / a.rho[j]) * (a.cs[j] - a.cs[i]) * g
+        w = (a.m[j] / a.rho[j]) * (surf(a)[j] - surf(a)[i]) * g
         mag = np.hypot(np.bincount(i, w * ddx, len(a.x)), np.bincount(i, w * ddy, len(a.x)))
         rb = a.rho_b_grown
         viva = (~fil) & (rb >= 0.1)

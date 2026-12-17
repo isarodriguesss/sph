@@ -47,7 +47,10 @@ def load_series(run):
 def arrays(fn):
     f = h5py.File(fn, "r")
     a = f["particles"]["fluid"]["arrays"]
-    return {k: np.array(a[k]) for k in a if np.array(a[k]).size}
+    d = {k: np.array(a[k]) for k in a if np.array(a[k]).size}
+    if "c_s" in d:  # surfactante nas rodadas novas; `cs` e a velocidade do som
+        d["cs"] = d["c_s"]
+    return d
 
 
 def front_radius(x, y, rb, nbins=72, thr=0.1):

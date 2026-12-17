@@ -827,7 +827,7 @@ historico completo esta no §9 e nas licoes.
 | | passo de tempo | `Solver` | adaptativo, `cfl = 0.4`, inicial 5e-5; SEM criterio de arrasto (`2/γ`) nem difusivo (`h²/4D`) | VULNERABILIDADES 1.2, 1.4 |
 | | integrador | `CustomEulerStep` | Euler explicito; clamps `ρ_b∈[0,1]`, `cs≥1e-9`, `c_n∈[1e-9,1]` | — |
 | Mecanica | viscosidade | `mu` | 0.020, `μ_eff = μ·min(ρ, 1)` | K.23 |
-| | visc. artificial | `alpha_mon` | 0.12 (o PySPH usa `cs` como velocidade do som — licao #86-E) | K.23 |
+| | visc. artificial | `alpha_mon` | 0.12; desde 2026-12-17 o surfactante e `c_s` e `cs` = `c0` (velocidade do som lida pelo PySPH); antes `cs` era o surfactante (licao #86-E) | K.23 |
 | | arrasto | `gamma`, `LinearDrag` | 60.0, `γ_eff = γ(1 + 1.5 ρ_b²)` | Pass I.4 |
 | | EOS | `c0`, `tension_ratio` | 0.35, 0.30; `B = c0²/7`; fades em `ρ_b` (zero abaixo de 0.1, repulsao zero acima de 0.8), deficit cortado em 0.3 | T2b; correcao do `Group` (E5) |
 | | pin | `CustomEulerStep` | `u = v = 0` se `ρ_b ≥ 0.8` ou `c_n < 0.6` ou filler de insert (nunca o do wake) | K.17, M-B.8; 0.6 e o valor do codigo (licao #82) |

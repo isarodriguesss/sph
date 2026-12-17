@@ -72,13 +72,13 @@ class BiomassColonization(Equation):
         d_am,
         d_m,
         d_c_n,
-        d_cs,
+        d_c_s,
         d_is_filler,
     ):
         if (
             d_rho_b_grown[d_idx] < 0.8
             and d_is_filler[d_idx] < 0.5
-            and d_cs[d_idx] > self.cs_min
+            and d_c_s[d_idx] > self.cs_min
         ):
             den = d_rho_b_smooth[d_idx]
             if den > 1e-9:  # sem doador na vizinhanca: evita 0/0
@@ -287,8 +287,8 @@ class SurfactantEquation(Equation):
         d_idx,
         s_idx,
         s_rho,
-        d_cs,
-        s_cs,
+        d_c_s,
+        s_c_s,
         s_m,
         RIJ,
         XIJ,
@@ -329,18 +329,18 @@ class SurfactantEquation(Equation):
                     if d_is_filler[d_idx] > 0.5 or s_is_filler[s_idx] > 0.5:
                         D_eff = self.filler_D
 
-            cs_ij = d_cs[d_idx] - s_cs[s_idx]
+            cs_ij = d_c_s[d_idx] - s_c_s[s_idx]
             rij_sq = RIJ**2 + 0.01 * d_h[d_idx] ** 2
             dot_product = XIJ[0] * DWIJ[0] + XIJ[1] * DWIJ[1]
             term = (s_m[s_idx] / s_rho[s_idx]) * (cs_ij / rij_sq) * dot_product
             d_a_c_s[d_idx] += 2.0 * D_eff * term
 
     def post_loop(
-        self, d_idx, d_rho_b_grown, d_a_c_s, d_cs, d_noise, d_c_n, d_is_filler
+        self, d_idx, d_rho_b_grown, d_a_c_s, d_c_s, d_noise, d_c_n, d_is_filler
     ):
         if d_is_filler[d_idx] > 0.5:
             if self.filler_conduz > 0.5:
-                sink_f = self.lambda_ * self.filler_lambda_ratio * d_cs[d_idx]
+                sink_f = self.lambda_ * self.filler_lambda_ratio * d_c_s[d_idx]
                 d_a_c_s[d_idx] -= sink_f
             else:
                 d_a_c_s[d_idx] = 0.0
@@ -348,7 +348,7 @@ class SurfactantEquation(Equation):
             rho_b = d_rho_b_grown[d_idx]
             qs = rho_b * rho_b / (rho_b * rho_b + self.hill_k2)
 
-            saturation = 1.0 - d_cs[d_idx] / self.cs_max
+            saturation = 1.0 - d_c_s[d_idx] / self.cs_max
             if saturation < 0.0:
                 saturation = 0.0
 
@@ -361,7 +361,7 @@ class SurfactantEquation(Equation):
             else:
                 lambda_eff = self.lambda_bio
 
-            sink = lambda_eff * d_cs[d_idx]
+            sink = lambda_eff * d_c_s[d_idx]
             d_a_c_s[d_idx] += production - sink
 
 
@@ -383,8 +383,8 @@ class MarangoniForce(Equation):
         s_idx,
         s_m,
         s_rho,
-        d_cs,
-        s_cs,
+        d_c_s,
+        s_c_s,
         d_au,
         d_av,
         d_ax_mar,
@@ -411,7 +411,7 @@ class MarangoniForce(Equation):
                 gate = gate_raw * gate_raw * (3.0 - 2.0 * gate_raw)
 
             vol_j = s_m[s_idx] / s_rho[s_idx]
-            cs_ij = s_cs[s_idx] - d_cs[d_idx]
+            cs_ij = s_c_s[s_idx] - d_c_s[d_idx]
 
             cdwij_x = d_Lxx[d_idx] * DWIJ[0] + d_Lxy[d_idx] * DWIJ[1]
             cdwij_y = d_Lyx[d_idx] * DWIJ[0] + d_Lyy[d_idx] * DWIJ[1]
@@ -609,8 +609,8 @@ class FlagellarForce(Equation):
         s_idx,
         s_m,
         s_rho,
-        s_cs,
-        d_cs,
+        s_c_s,
+        d_c_s,
         d_grad_cs_x,
         d_grad_cs_y,
         s_is_filler,
@@ -618,7 +618,7 @@ class FlagellarForce(Equation):
     ):
         if s_is_filler[s_idx] < 0.5:
             vol_j = s_m[s_idx] / s_rho[s_idx]
-            cs_ij = s_cs[s_idx] - d_cs[d_idx]
+            cs_ij = s_c_s[s_idx] - d_c_s[d_idx]
             d_grad_cs_x[d_idx] += vol_j * cs_ij * DWIJ[0]
             d_grad_cs_y[d_idx] += vol_j * cs_ij * DWIJ[1]
 
@@ -746,3 +746,4 @@ class ForcaContornoPilar(Equation):
                 d_av[d_idx] += fac * XIJ[1]
                 d_ax_rep[d_idx] += fac * XIJ[0]
                 d_ay_rep[d_idx] += fac * XIJ[1]
+

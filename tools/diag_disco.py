@@ -24,6 +24,12 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, "plots")
 import fig_tese as FT  # noqa: E402
 
+
+def chave(a, k):
+    """Surfactante: `c_s` nas rodadas a partir de 2026-12-17, `cs` nas anteriores."""
+    return "c_s" if k == "cs" and "c_s" in a else k
+
+
 DX = 14.0 / 260
 L, N = 6.5, 450
 
@@ -32,7 +38,7 @@ def le(f):
     with h5py.File(f, "r") as h:
         a = h["particles"]["fluid"]["arrays"]
         d = {
-            k: np.asarray(a[k], float)
+            k: np.asarray(a[chave(a, k)], float)
             for k in ("x", "y", "m", "rho", "rho_b_grown", "is_filler", "is_wake", "cs")
         }
         d["t"] = float(h["solver_data"].attrs["t"])

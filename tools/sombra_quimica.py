@@ -38,6 +38,12 @@ import h5py
 import numpy as np
 from scipy.spatial import cKDTree
 
+
+def chave(a, k):
+    """Surfactante: `c_s` nas rodadas a partir de 2026-12-17, `cs` nas anteriores."""
+    return "c_s" if k == "cs" and "c_s" in a else k
+
+
 DX = 14.0 / 260.0
 W = 2.0
 L_D = 1.03
@@ -47,7 +53,7 @@ CAMPOS = ("cs", "c_n")
 def le(fn):
     with h5py.File(fn, "r") as f:
         a = f["particles"]["fluid"]["arrays"]
-        d = {k: a[k][:] for k in ("x", "y", "rho_b_grown", "is_filler") + CAMPOS}
+        d = {k: a[chave(a, k)][:] for k in ("x", "y", "rho_b_grown", "is_filler") + CAMPOS}
         d["t"] = float(f["solver_data"].attrs["t"])
     return d
 

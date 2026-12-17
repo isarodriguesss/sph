@@ -39,7 +39,7 @@ class CustomEulerStep(EulerStep):
         d_y,
         d_rho_b_grown,
         d_a_rho_b_grown,
-        d_cs,
+        d_c_s,
         d_a_c_s,
         d_c_n,
         d_a_c_n,
@@ -51,11 +51,11 @@ class CustomEulerStep(EulerStep):
         dt,
     ):
         d_rho_b_grown[d_idx] += dt * d_a_rho_b_grown[d_idx]
-        d_cs[d_idx] += dt * d_a_c_s[d_idx]
+        d_c_s[d_idx] += dt * d_a_c_s[d_idx]
         d_c_n[d_idx] += dt * d_a_c_n[d_idx]
 
         d_rho_b_grown[d_idx] = max(0.0, min(d_rho_b_grown[d_idx], 1.0))
-        d_cs[d_idx] = max(1e-9, d_cs[d_idx])
+        d_c_s[d_idx] = max(1e-9, d_c_s[d_idx])
         d_c_n[d_idx] = max(1e-9, min(d_c_n[d_idx], 1.0))
 
         if (
@@ -202,6 +202,8 @@ class MyBiomassScheme(Scheme):
         # SurfactantEquation antes de FlagellarForce (cs atualizado)
         equations_main = Group(
             equations=[
+                # o PySPH le a propriedade `cs` como velocidade do som na viscosidade
+                # artificial; o surfactante e `c_s` (licao #86-E, VULNERABILIDADES 1.3)
                 MomentumEquation(
                     dest="fluid",
                     sources=["fluid"],

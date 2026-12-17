@@ -63,6 +63,12 @@ sys.path.insert(0, os.path.join(AQUI, "..", "tools"))
 from fig_tese import CMAP_CS, campo, spline  # noqa: E402
 from lit_rank import campo_stats, dedos, rtheta  # noqa: E402
 
+
+def chave(a, k):
+    """Surfactante: `c_s` nas rodadas a partir de 2026-12-17, `cs` nas anteriores."""
+    return "c_s" if k == "cs" and "c_s" in a else k
+
+
 DX = 14.0 / 260.0
 L_JANELA = 6.0
 N_GRADE = 444  # celula = 0.5 dx
@@ -158,7 +164,7 @@ def carrega(f):
     with h5py.File(f, "r") as h:
         a = h["particles"]["fluid"]["arrays"]
         d = {
-            k: np.asarray(a[k], float) if k in a else np.empty(0)
+            k: np.asarray(a[chave(a, k)], float) if chave(a, k) in a else np.empty(0)
             for k in (
                 "x",
                 "y",

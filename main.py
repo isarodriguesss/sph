@@ -300,7 +300,8 @@ def filler_data(fluid, new_x, new_y, parent, is_wake):
         "h": list(fluid.h[p]),
         "rho": list(fluid.rho[p]),
         "rho_b_grown": list(np.maximum(fluid.rho_b_grown[p], FILLER_RHO_B_FLOOR)),
-        "cs": list(fluid.cs[p]),
+        "c_s": list(fluid.c_s[p]),
+        "cs": [c0] * n,
         "c_n": list(fluid.c_n[p]),
         "u": [0.0] * n,
         "v": [0.0] * n,
@@ -401,6 +402,10 @@ class SwarmApp(Application):
                 if use_pilares:  # pass-l-aprovado: normal da parede (CRITERIOS §20)
                     pa.add_property("wall_nx")
                     pa.add_property("wall_ny")
+                # `cs` e a velocidade do som lida pelo MomentumEquation do PySPH (viscosidade
+                # artificial); o surfactante e `c_s` (licao #86-E)
+                pa.add_property("cs")
+                pa.cs[:] = c0
                 pa.sigma_a[:] = 1.0
                 pa.Lxx[:] = 1.0
                 pa.Lyy[:] = 1.0
@@ -409,7 +414,7 @@ class SwarmApp(Application):
                 pa.add_output_arrays(
                     [
                         "rho_b_grown",
-                        "cs",
+                        "c_s",
                         "u",
                         "v",
                         "p",
@@ -782,7 +787,7 @@ class SwarmApp(Application):
             a_rep_med = float(np.median(a_rep[ativo])) if np.any(ativo) else 0.0
 
         # filler tem cs congelado: fora das estatisticas de cs (licao #39)
-        cs_viva = fluid.cs[viva] if np.any(viva) else fluid.cs
+        cs_viva = fluid.c_s[viva] if np.any(viva) else fluid.c_s
         min_cs = np.min(cs_viva)
         max_cs = np.max(cs_viva)
         mean_cs = np.mean(cs_viva)
@@ -877,7 +882,7 @@ class SwarmApp(Application):
             a_mar_bio_med = float(np.median(fluid.au_mar[bio]))
             a_mar_bio_p95 = float(np.percentile(fluid.au_mar[bio], 95))
             if int(np.sum(arm_bio)) > 0:
-                cs_bio_arms = float(np.mean(fluid.cs[arm_bio]))
+                cs_bio_arms = float(np.mean(fluid.c_s[arm_bio]))
                 c_n_bio_arms = float(np.mean(fluid.c_n[arm_bio]))
                 biomass_arms = float(
                     np.sum(

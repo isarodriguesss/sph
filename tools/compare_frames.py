@@ -21,6 +21,12 @@ import matplotlib.pyplot as plt
 import matplotlib.image as mpimg
 import h5py
 
+
+def chave(a, k):
+    """Surfactante: `c_s` nas rodadas a partir de 2026-12-17, `cs` nas anteriores."""
+    return "c_s" if k == "cs" and "c_s" in a else k
+
+
 DOMAIN = None  # inferido por rodada (rodadas antigas [-5,5], novas [-7,7])
 MARKER = 15
 
@@ -38,6 +44,7 @@ def load_arrays(fn):
         a = f["particles"]["fluid"]["arrays"]
 
         def g(n):
+            n = chave(a, n)
             return np.array(a[n]) if n in a and np.array(a[n]).size else None
 
         d = {

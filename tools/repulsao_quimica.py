@@ -36,6 +36,12 @@ import h5py
 import numpy as np
 from scipy.spatial import cKDTree
 
+
+def chave(a, k):
+    """Surfactante: `c_s` nas rodadas a partir de 2026-12-17, `cs` nas anteriores."""
+    return "c_s" if k == "cs" and "c_s" in a else k
+
+
 DX = 14.0 / 260.0
 FAIXAS = [(0, 1), (1, 2), (2, 3), (3, 5), (5, 7), (7, 10), (10, 15)]
 CHAVES = ("x", "y", "m", "rho", "h", "cs", "rho_b_grown", "is_filler", "au_mar")
@@ -95,7 +101,7 @@ def coleta(run, C, rp):
     for fn in sorted(glob.glob(os.path.join(run, "main_output", "main_*.hdf5"))):
         with h5py.File(fn, "r") as f:
             a = f["particles"]["fluid"]["arrays"]
-            d = {k: np.asarray(a[k], dtype=float) for k in CHAVES}
+            d = {k: np.asarray(a[chave(a, k)], dtype=float) for k in CHAVES}
             t = float(f["solver_data"].attrs["t"])
         if t < 8.0:
             continue

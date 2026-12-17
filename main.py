@@ -29,6 +29,10 @@ H_FACTOR = 1.92
 
 mu = 0.020
 gamma = 60.0
+# True: arrasto integrado implicitamente, u = (u + dt*a)/(1 + dt*gamma_eff); com gamma*dt ~ 1
+# o explicito faz a velocidade trocar de sinal a cada passo (VULNERABILIDADES_DEFESA.md 1.2).
+# False reproduz o baseline bit-a-bit.
+DRAG_IMPLICITO = False
 alpha_mon = 0.12
 c0 = 0.35
 
@@ -356,6 +360,7 @@ class SwarmApp(Application):
                     "ay_mar",
                     "au_drag",
                     "ax_drag",
+                    "gdrag",
                     "ay_drag",
                     "au_flag",
                     "ax_flag",
@@ -659,6 +664,7 @@ class SwarmApp(Application):
                 else ()
             ),
             shift_parede=(use_pilares and PILAR_CONTORNO == "anel" and PILAR_SHIFT_PAREDE),
+            drag_implicito=DRAG_IMPLICITO,
             dim=2,
             mu=mu,
             gamma=gamma,
@@ -738,8 +744,9 @@ class SwarmApp(Application):
         a_mar = np.max(np.abs(fluid.au_mar))
         a_drag = np.max(np.abs(fluid.au_drag))
         a_total = np.max(np.sqrt(fluid.au**2 + fluid.av**2))
-        ax_p = fluid.au - fluid.ax_mar - fluid.ax_drag
-        ay_p = fluid.av - fluid.ay_mar - fluid.ay_drag
+        # com arrasto implicito o arrasto nao esta em `au`
+        ax_p = fluid.au - fluid.ax_mar - (0.0 if DRAG_IMPLICITO else fluid.ax_drag)
+        ay_p = fluid.av - fluid.ay_mar - (0.0 if DRAG_IMPLICITO else fluid.ay_drag)
         a_pressure = np.max(np.sqrt(ax_p**2 + ay_p**2))
         a_flag = np.max(np.abs(fluid.au_flag))
         # `a_pressure` (historica) inclui o flagelo e a viscosa; esta e so a pressao da EOS

@@ -47,6 +47,7 @@ class CustomEulerStep(EulerStep):
         d_shift_y,
         d_is_filler,
         d_is_wake,
+        d_gdrag,
         dt,
     ):
         d_rho_b_grown[d_idx] += dt * d_a_rho_b_grown[d_idx]
@@ -64,6 +65,10 @@ class CustomEulerStep(EulerStep):
         ) and d_is_wake[d_idx] < 0.5:
             d_u[d_idx] = 0.0
             d_v[d_idx] = 0.0
+        elif d_gdrag[d_idx] > 0.0:
+            den = 1.0 + dt * d_gdrag[d_idx]
+            d_u[d_idx] = (d_u[d_idx] + dt * d_au[d_idx]) / den
+            d_v[d_idx] = (d_v[d_idx] + dt * d_av[d_idx]) / den
         else:
             d_u[d_idx] += dt * d_au[d_idx]
             d_v[d_idx] += dt * d_av[d_idx]
@@ -122,7 +127,9 @@ class MyBiomassScheme(Scheme):
         pilares=(),  # pass-l-aprovado: Pass L desbloqueado em 2026-09-17 (CLAUDE.md §12)
         pilares_contato=None,  # pass-l-aprovado: fontes da forca de contato (CRITERIOS §19)
         shift_parede=False,  # pass-l-aprovado: projecao do shifting na parede (CRITERIOS §20)
+        drag_implicito=False,
     ):
+        self.drag_implicito = drag_implicito
         self.mu = mu
         self.gamma = gamma
         self.beta = beta
@@ -236,6 +243,7 @@ class MyBiomassScheme(Scheme):
                     sources=None,
                     gamma_base=self.gamma,
                     gamma_mature=self.gamma * 1.5,
+                    implicito=1.0 if self.drag_implicito else 0.0,
                 ),
                 SurfactantEquation(
                     dest="fluid",

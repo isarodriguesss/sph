@@ -16,7 +16,7 @@ Gravidade:
 - **Média:** exige explicação, mas não derruba resultado.
 - **Baixa:** detalhe de implementação ou documentação.
 
-A seção 8 resume tudo numa tabela, com as ações mais baratas para fechar os pontos altos.
+A seção 8 compara o capítulo de metodologia da tese com o código. A seção 9 resume tudo numa tabela, com as ações mais baratas para fechar os pontos altos.
 
 ---
 
@@ -93,6 +93,42 @@ pode cancelar na razão pareada, mas isso precisa ser medido, não suposto.
 **O que falta:** rodar um par liso + R3 de uma semente com o arrasto implícito no integrador (uma
 linha em `CustomEulerStep`) e mostrar que a razão do raio e da expansão não muda.
 
+**Teste pré-registrado (2026-12-17, escrito antes de rodar).** Chave `DRAG_IMPLICITO` em `main.py`:
+`u_{n+1} = (u_n + dt·a)/(1 + dt·γ_eff)`, com o arrasto fora de `au`. Desligada, reproduz o R1 s1
+bit-a-bit (66 campos do HDF5 idênticos nas iterações 200 e 400). Rodadas: liso
+`runs/swarm/P2R23_bolsao_wendland_dragimp` e R3 `runs/rugosidade/R3a_bolsao_wendland_dragimp`,
+semente 1, t = 50, comparadas com o par explícito da mesma semente.
+
+*Predição:* o regime é superamortecido e o ponto fixo `u = F/γ` é o mesmo nos dois esquemas; o
+implícito só tira a oscilação de sinal. Então a razão pareada R3/liso deve ficar dentro do ruído
+entre sementes: raio 0.768 ± 0.014 (explícito s1: 0.768) e expansão 0.617 ± 0.04 (explícito
+s1: 0.617). Cada rodada isolada pode diferir mais do que isso do seu par explícito (divergência caótica).
+
+*Refuta:* razão do raio fora de ± 0.03 do explícito ou da expansão fora de ± 0.08. Nesse caso o
+arrasto explícito estava afetando a dose e a série precisa ser refeita com o implícito.
+
+**Resultado (2026-12-17).** As duas rodadas completaram t = 50, com 2200-2600 iterações contra
+2800-4400 do explícito: o `dt` deixou de ser limitado pelo arrasto, e a rodada ficou 1.3-2× mais
+barata.
+
+| | explícito s1 | implícito s1 | diferença | tolerância | refuta se |
+|---|---:|---:|---:|---:|---:|
+| raio R3/liso | 0.768 | 0.796 | +0.028 | ± 0.014 | > ± 0.03 |
+| expansão R3/liso | 0.617 | 0.644 | +0.027 | ± 0.04 | > ± 0.08 |
+| motor R3/liso | 0.412 | 0.505 | +0.093 | (faixa da série ± 0.085) | — |
+| `R99` liso / R3 | 3.406 / 2.617 | 3.348 / 2.664 | −1.7% / +1.8% | | |
+
+Não refutado, mas o raio saiu da tolerância e ficou perto do limite de refutação. Com uma semente
+não dá para separar o efeito do esquema da divergência caótica entre duas realizações: a diferença
+entre duas rodadas da mesma configuração tem desvio de cerca de `σ√2` ≈ 0.019 no raio, e 0.028 é
+1.5 desse desvio. A direção é a de frear MENOS com o implícito (a perda de raio do R3 cai de 23%
+para 20%), o que não muda a conclusão qualitativa (dose monotônica, por bloqueio), mas mexeria nos
+números da tese.
+
+**Próximo passo:** rodar o implícito nas sementes 2-4 do liso e do R3 (6 rodadas, mais baratas que
+as explícitas). Se a média das 4 razões ficar a menos de ± 0.02 da explícita (0.792), o arrasto
+explícito está validado para a série; se não, a série inteira deve migrar para o implícito.
+
 Se mudar, é um achado que precisa ser corrigido antes da defesa. Ancoragem: estabilidade de
 termo rígido em integrador explícito (Liu §4.2; Violeau §5).
 
@@ -164,6 +200,61 @@ eles. Vale ter o número: quantas partículas foram cortadas por passo.
   conservação.
 
 Está documentado no §12 (Rota C).
+
+### 1.6b Conservação de momento — **Média**
+
+**Por que a banca pode perguntar:** um esquema SPH costuma ser defendido por conservar massa e
+momento. Neste modelo o momento total NÃO se conserva, e a maior parte disso é física correta.
+
+**Forças que trocam momento com o que está fora das partículas** (externas por construção):
+
+| força | onde | com quem troca |
+|---|---|---|
+| arrasto `−γ_eff·u` | `LinearDrag` | substrato (ágar/placa) |
+| flagelo `−f₀·n̂(∇c_s)` | `FlagellarForce` | substrato e meio: autopropulsão |
+| Marangoni `−β·L·∇c_s` | `MarangoniForce` | interface: tensão superficial aplicada como força de corpo no plano |
+| contato do pilar | `ForcaContornoPilar` | pilar fixo (força de um lado só) |
+| no-slip na parede do pilar | `ViscousForce` com fonte `pilar` | pilar fixo |
+| pin `u = v = 0` | `CustomEulerStep` | restrição cinemática: retira momento sem força correspondente |
+
+Além disso:
+- As partículas inseridas entram com `u = 0` (massa nova sem momento).
+- O shifting move posições sem mexer em velocidade.
+
+Numa colônia real também é assim: as células empurram o substrato, e o substrato as freia. No
+regime superamortecido, a equação relevante é o balanço de forças em cada partícula,
+`força ativa + forças internas ≈ γ·u`, e não "momento total constante".
+
+**Forças internas entre partículas** (deveriam obedecer ação e reação):
+
+| força | onde | conserva? |
+|---|---|---|
+| pressão da EOS + viscosidade artificial | `MomentumEquation` do PySPH (forma simétrica de Monaghan) | sim, exatamente (Liu §3.4) |
+| viscosidade física | `ViscousForce` | aproximadamente: usa `m_j/ρ_j`, o `h` só da partícula i e `μ_eff = μ·min(ρ̄, 1)`; as forças do par não se anulam quando `ρ_i ≠ ρ_j` |
+
+Na prática o desvio é pequeno: `h` é o mesmo em todas as partículas, então o desequilíbrio vem só
+da diferença de densidade entre vizinhas. A pressão está 219× abaixo da Marangoni (#85) e a
+viscosidade é pequena diante do arrasto.
+
+**Frase para a tese:** *"O momento total não é conservado por construção: a colônia troca momento
+com o substrato (arrasto), com a interface (Marangoni) e com os obstáculos, e as forças ativas são
+de autopropulsão. As forças internas de pressão usam a forma simétrica de Monaghan, que conserva
+momento exatamente entre pares."*
+
+**Solução possível:**
+1. **Viscosidade na forma simétrica** (Morris, Fox & Zhu 1997; Liu §4.3):
+   `a_i = Σ_j m_j (μ_i + μ_j)/(ρ_i ρ_j) · (x_ij·∇W_ij)/(r_ij² + 0.01 h_ij²) · u_ij`, com
+   `h_ij = (h_i + h_j)/2`. Assim `m_i a_i = −m_j a_j` para cada par, exatamente. A mudança é de
+   poucas linhas em `ViscousForce`, atrás de uma chave que desligada reproduz o baseline
+   bit-a-bit, mais um par liso + R3 de uma semente para mostrar que a dose não muda (o mesmo
+   desenho do teste do arrasto implícito, 1.2).
+2. **Diagnóstico do balanço interno.** Somar `Σ m·a_vis` só sobre as fontes fluidas (sem o pilar)
+   em cada quadro e reportar a razão `|Σ m·a_vis| / Σ m·|a_vis|`. Com a forma simétrica ela deve
+   ficar no nível de arredondamento; com a atual, mede o tamanho do desvio. Serve de evidência
+   para a frase da tese mesmo sem trocar a forma.
+3. **Partículas inseridas herdando a velocidade da mãe** em vez de `u = 0`: o momento entra junto
+   com a massa nova. É opcional, porque a partícula do wake fica atrás de uma ponta em movimento
+   e é freada pelo arrasto em `1/γ` (~0.02 unidades de tempo), menos que um passo de saída.
 
 ### 1.7 Pin cinemático `u = v = 0` — **Média**
 
@@ -522,13 +613,47 @@ de 15 parâmetros, não pela física. É a crítica mais difícil depois de 3.1.
 - Para a rugosidade: mostrar que a parada da ponta no contato (§24) é medida nas vivas e não
   depende do rastro.
 
-### 4.2 Massa não conservada pelos dispositivos — **Média**
+### 4.2 Conservação de massa — **Média**
 
-**Onde:** o filler entra com `m = dx²`. O teto do wake é `WAKE_MASS_BUDGET = 0.12` da massa
-inicial; o insert e o rastro (que converte, não cria) completam.
+**Por que a banca pode perguntar:** o modelo cria massa. A massa SPH (a soma de `m` das
+partículas) não é criada nem destruída por nenhuma equação de transporte, mas muda por fontes
+explícitas.
 
-**Resposta:** o rastro converte partículas existentes (massa zero adicionada). O wake e o insert
-somam poucos por cento, medidos no log (`mass_total`). Basta reportar o número final.
+| fonte | onde | natureza | liso s1 | R3 s1 |
+|---|---|---|---:|---:|
+| crescimento e colonização | `BiomassGrowth` e `BiomassColonization` (`d_am`) | biológica | +0.5 | +1.2 |
+| partículas inseridas (wake + insert) | `_deposita_rastro`, `_insere_vacuo`, `m = dx²` cada | **numérica** | +3.4 (1158 partículas) | +3.7 (1284 partículas) |
+| conversão do rastro | `_converte_rastro` | troca a classe de partículas existentes; não muda massa | 0 | 0 |
+| **massa total, t = 0 → 50** | | | 197.5 → 201.4 (+1.9%) | 126.5 → 131.4 (+3.9%) |
+
+O valor relativo parece pequeno porque a massa total inclui todo o ágar do domínio. Diante da
+colônia, a parte numérica não é desprezível: no liso, as 1158 partículas inseridas equivalem a
+cerca de 11% das ~10 600 partículas da colônia em t = 50 (ligado ao 4.1: o corpo é construído
+pelos dispositivos).
+
+**A biomassa `ρ_b` não é uma quantidade conservada no modelo.** Ela:
+- cresce pela logística e pela colonização;
+- é cortada no intervalo [0, 1];
+- recebe um piso de 0.4 quando o rastro converte ágar em filler, sem que a biomassa saia de outro
+  lugar.
+
+Por isso `biomass_total` (só as vivas) vai de 0.25 a 0.76 no liso e 1.17 no R3, enquanto a massa
+total varia 2-4%.
+
+**Frase para a tese:** *"A massa total obedece à continuidade com termos-fonte explícitos — o
+crescimento biológico e a inserção numérica de partículas —, cada um medido e reportado; nenhuma
+equação de transporte cria ou destrói massa."*
+
+**Solução possível:**
+1. **Separar as fontes no log.** Duas colunas acumuladas, `m_crescimento` (integral de `d_am`) e
+   `m_inserida` (soma de `m` das partículas criadas por wake e insert), para reportar por rodada,
+   sem inferir pela contagem. Não muda a dinâmica e se verifica bit-a-bit.
+2. **Inserção conservativa.** A partícula nova recebe massa retirada das vizinhas, proporcional
+   ao peso do kernel (como no refinamento de Vacondio et al. 2013, em que as filhas dividem a massa
+   da mãe), em vez de `m = dx²` vinda do nada. A massa total passa a mudar só pelo crescimento. O
+   custo é mexer na densidade das vizinhas, o que pede um teste: o par liso + R3 de uma semente.
+3. **Biomassa:** declarar que não é conservada por construção. Opcionalmente, registrar a biomassa
+   "criada" pelo piso do filler, para que o número esteja disponível se for cobrado.
 
 ### 4.3 O filler tem química e mecânica intermediárias — **Média**
 
@@ -719,11 +844,140 @@ teste de regressão do baseline.
 
 ---
 
-## 8. Resumo e prioridades
+## 8. Metodologia × código — **Alta**
+
+Comparação de `phd_latex/chapters/metodologia/metodologia.tex` e
+`phd_latex/chapters/fundamentacao/secoes/sph.tex` (estado de 2026-12-17) com o que o solver
+integra. É o ponto mais fácil de ser cobrado: um membro da banca que abra o código ao lado do
+capítulo encontra as diferenças em minutos. Em todos os casos abaixo **o código é a referência**
+(é ele que produziu os resultados); o que muda é o texto.
+
+### 8.1 Equação do momento
+
+**No capítulo:**
+
+$$\rho\frac{Dv}{Dt} = -\nabla p + \mu\nabla^2 v + \vec f_{Mar} + \vec f_{osm} + \vec f_{flag}$$
+
+| termo | metodologia | código | situação |
+|---|---|---|---|
+| pressão `−∇p` | sem EOS especificada | `MomentumEquation` do PySPH, forma simétrica; EOS própria (`BiomassEOS`) | segue; falta a EOS |
+| viscosidade `μ∇²v` | μ constante | Brookshaw com `μ_eff = μ·min(ρ̄, 1)` + viscosidade artificial de Monaghan (α = 0.12) | segue em forma; falta o resto |
+| Marangoni | `−β∇c_s` | `−β·g(\|∇ρ_b\|)·L·∇c_s`, sem filler | mesmo sinal; faltam o gate e a KGC |
+| **osmótica** | `−k_B T∇ρ_b` | **não existe** (`OsmoticForce` desligada) | **diverge** |
+| **flagelo** | `+α∇c_s/‖∇c_s‖` (para MAIS surfactante) | `−f₀·g(ρ_b)·∇c_s/‖∇c_s‖` (para MENOS), com ρ_b ∈ [0.2, 0.6] | **sinal oposto** |
+| **arrasto** | ausente | `−γ(1 + 1.5ρ_b²)·v`, γ = 60 | **ausente; é o termo dominante** |
+| **contato com pilar** | repulsão via densidade e EOS das partículas de parede | Monaghan & Kajtar (2009); pilar fora da pressão | **diverge** |
+| **pin** | ausente | `v = 0` se ρ_b ≥ 0.8 ou c_n < 0.6 | ausente |
+
+**Forma que corresponde ao código** (com ρ ≈ 1, o código soma acelerações):
+
+$$\frac{Dv_i}{Dt} = -\sum_j m_j\left(\frac{p_i}{\rho_i^2}+\frac{p_j}{\rho_j^2}+\Pi_{ij}\right)\nabla_i W_{ij}
++ \mu\,\nabla^2 v
+- \beta\, g_M(|\nabla\rho_b|)\, \mathbf{L}_i\nabla c_s
+- f_0\, g_F(\rho_b)\,\frac{\nabla c_s}{\|\nabla c_s\|}
+- \gamma\,(1 + 1.5\rho_b^2)\, v
++ \vec a_{contato}$$
+
+com `Π_ij` a viscosidade artificial de Monaghan, `g_M` o smoothstep em `|∇ρ_b|` ∈ [0.15, 0.5],
+`g_F` o smoothstep em ρ_b ∈ [0.2, 0.6] com pico em 0.4, `L_i` a matriz de correção de Bonet & Lok
+(1999), e a restrição `v_i = 0` para as partículas pinadas.
+
+**O que escrever no capítulo:**
+1. Incluir o arrasto e justificar: atrito com o substrato, regime superamortecido em que
+   `v ≈ F/γ` (lição #86-C). Sem ele, o leitor não entende por que a velocidade é proporcional à
+   força.
+2. Corrigir o sinal do flagelo para `−α∇c_s/‖∇c_s‖`, no mesmo sentido da Marangoni
+   (`∇γ = −β∇c_s`): as células nadam para o ágar fresco, com menos surfactante (§3.3 do CLAUDE.md).
+3. Tirar `f_osm` da equação e declará-la trabalho futuro, com o motivo medido: o esquema calcula a
+   densidade por soma (`SummationDensity`), não integra a continuidade, e por isso não há onde pôr
+   um termo-fonte de volume (lição #85-C). A tentativa via EOS (P13) e via absorção (OSM1) estão
+   nas lições #79 e #87.
+4. Descrever a EOS (as faixas de ρ_b, a pressão zero no ágar) e o pin, com as justificativas do
+   item 2.5 e 1.7 deste documento.
+5. Reescrever a seção de contorno: hoje ela descreve repulsão por densidade das partículas de
+   parede, mas o modelo usa uma força de contato de Monaghan & Kajtar num anel sobre a curva
+   (CRITERIOS §19).
+
+### 8.2 Crescimento e colonização
+
+**No capítulo:** `dρ_b/dt = r ρ_b (1 − ρ_b/ρ_max)`.
+
+**No código** (`BiomassGrowth` + `BiomassColonization`):
+
+$$\frac{d\rho_b}{dt} = r\,\rho_b\left(1-\frac{\rho_b}{\rho_{max}}\right) g_N(c_n)\;\mathbb{1}[\rho_b<0.8]
+\;+\; k_{col}\, g_N(c_n)\,\mathbb{1}[c_s>c_{min}]\,\max\!\left(0,\ \bar\rho_b^{\,doador}-\rho_b\right)$$
+
+com `g_N` o smoothstep em c_n ∈ [0.4, 0.8], `ρ̄_b^doador = Σ V ρ_b² W / Σ V ρ_b W` (média dos
+vizinhos ponderada pela própria biomassa, incluindo o filler), `k_col = 0.03`, `c_min = 0.3`. O
+filler não cresce. A massa SPH acompanha: `dm/dt = m·(dρ_b/dt)/ρ_max`.
+
+**O que escrever:** o gate de nutriente e o teto em 0.8 (com a razão: maturação e pin); o termo de
+colonização, com a interpretação (ocupação de território) e a ressalva da §21.11 (a ordem R1 > R2
+depende dele). O texto atual diz que o crescimento "permite simular o aumento local de biomassa",
+mas com `r = 0.02` o crescimento é pequeno na janela (item 3.1).
+
+### 8.3 Surfactante
+
+**No capítulo:** `dc_s/dt = σρ_b + D∇²c_s − λc_s`.
+
+**No código** (`SurfactantEquation`), para partícula não filler:
+
+$$\frac{dc_s}{dt} = \sigma\,\frac{\rho_b^2}{\rho_b^2+K^2}\left(1-\frac{c_s}{c_{max}}\right)^{\!+}\eta_i\,\frac{c_n}{c_n+0.1}
++ \nabla\cdot\big(D(\rho_b)\nabla c_s\big) - \lambda(\rho_b)\,c_s$$
+
+- `σ = 11.1`, `K = 0.25`, `c_max = 0.5`;
+- `η_i = 1 + 0.6 sin(8θ₀) + 0.01ξ`, congelado na partícula;
+- `D(ρ_b)`: 1.5e-3 na biomassa e 0.08 no ágar, com transição suave em ρ_b ∈ [0.1, 0.5];
+- `λ(ρ_b)`: 2λ = 0.30 com ρ_b ≥ 0.1 e 0.125λ no ágar, em degrau;
+- o filler não produz, conduz com `D_ext` e decai a 0.5λ.
+
+**O que escrever:** a produção saturante (o teto é o `Γ_max` de Trinschek e é a origem de várias
+limitações, item 2.3), o quorum por Hill, o fator de nutriente (com a ressalva de Xavier, item
+3.3), as difusividades e decaimentos bi-escala, e a modulação `η` (item 2.9).
+
+### 8.4 Nutriente
+
+**No capítulo:** não aparece.
+
+**No código** (`OxigenConsumption` + `NutrientSource`):
+
+$$\frac{dc_n}{dt} = \nabla\cdot\big(D_n(\rho_b)\nabla c_n\big) - k_n\,\rho_b\,c_n + k_{src}(1-c_n)$$
+
+com `D_n` = 0.05 no ágar e 1e-4 na biomassa (transição em ρ_b ∈ [0.05, 0.3]), `k_n = 0.5`,
+`k_src = 0.3`, `c_n(0) = 1 − 0.8ρ_b`.
+
+**O que escrever:** a equação inteira, porque ela governa o crescimento, a colonização, a produção
+de surfactante e o pin químico.
+
+### 8.5 Fundamentação (`sph.tex`)
+
+| afirmação no texto | o que o modelo faz |
+|---|---|
+| "a massa `m` é fixa no tempo" | `m` cresce com a biomassa (`d_am`) |
+| "o número total de partículas permanece constante" | wake e insert criam partículas (item 4.2) |
+| "a massa, o momento e a energia são conservados" | massa com fontes explícitas; momento não, por construção (item 1.6b); energia não é resolvida |
+| continuidade na forma `Dρ/Dt = ρ Σ ...` | densidade por soma direta (`SummationDensity`) |
+| "teoria das múltiplas camadas" (metodologia) | uma camada, 2D no plano (item 2.10) |
+
+**O que escrever:** a fundamentação pode continuar geral, mas a metodologia precisa dizer quais
+dessas propriedades o modelo mantém e quais abre mão, com o motivo. Isso transforma uma
+contradição em escolha declarada.
+
+### 8.6 Ordem sugerida para o texto
+
+1. Equação de momento com arrasto e sinal do flagelo corrigido (8.1, itens 1-2).
+2. Equação do nutriente (8.4).
+3. Surfactante e crescimento como implementados (8.2, 8.3).
+4. Declarar a osmótica como trabalho futuro e reescrever o contorno (8.1, itens 3 e 5).
+5. Ajustar as afirmações de conservação na fundamentação (8.5).
+
+---
+
+## 9. Resumo e prioridades
 
 | # | ponto | gravidade | estado da resposta | ação |
 |---|---|---|---|---|
-| 1.2 | arrasto explícito com γ·dt > 1 | alta | fraca: medido (23-65% das partículas em movimento acima de 1), efeito na dose não testado | rodar 1 par com arrasto implícito |
+| 1.2 | arrasto explícito com γ·dt > 1 | alta | média: 1 semente com implícito muda o raio do R3 em +0.028 (não refuta, sai da tolerância) | implícito nas sementes 2-4 |
 | 1.1 | sem convergência em resolução | alta | média: argumento pareado | 1 par liso + R3 a 1.5× |
 | 3.1 | colônia construída, não crescida | alta | média | figura OSM0 × baseline e frase de método |
 | 4.1 | largura do braço é parâmetro | alta | média | separar o que é física do que é reconstrução |
@@ -737,13 +991,16 @@ teste de regressão do baseline.
 | 1.4 | difusão sem limite no `dt` | média | boa: picos raros, `dt` médio sempre abaixo | declarar |
 | 2.9 | ruído sin(8θ) congelado | média | boa (#107) | declarar no método |
 | 7.1 | código × documentação | média | feito (tabela do §7) | renomear `OxigenConsumption` |
+| 1.6b | momento não conservado | média | boa para as forças externas; viscosidade só aproximada | viscosidade simétrica (Morris 1997) + diagnóstico do balanço interno |
+| 4.2 | massa criada por inserção | média | boa se reportada | colunas `m_crescimento` e `m_inserida` no log; inserção conservativa opcional |
+| 8 | metodologia × código (sinal do flagelo, arrasto ausente, osmótica inexistente) | alta | — | reescrever as equações do capítulo (8.6) |
 | demais | | média/baixa | documentadas | declarar |
 
 **O que mais rende antes da defesa**, em ordem de custo:
-1. Reescrever a tabela de parâmetros (§7.1) e corrigir o nome `OxigenConsumption` (minutos).
-2. Contar `γ_eff·dt > 1` e o `dt` acima do limite difusivo nos logs e quadros que já existem
-   (minutos).
-3. Corrigir a colisão `cs` na viscosidade artificial e verificar (uma rodada curta).
-4. Testar o arrasto implícito num par liso + R3 de uma semente (duas rodadas).
-5. Convergência em resolução num par liso + R3 (duas rodadas longas).
-6. Decidir o destino do arranjo aleatório.
+1. ~~Reescrever a tabela de parâmetros (§7.1)~~ (feito); corrigir o nome `OxigenConsumption`.
+2. ~~Contar `γ_eff·dt > 1` e o `dt` acima do limite difusivo~~ (feito, 1.2 e 1.4).
+3. Alinhar as equações do capítulo de metodologia ao código (seção 8): só texto, sem rodar nada.
+4. Corrigir a colisão `cs` na viscosidade artificial e verificar (uma rodada curta).
+5. Arrasto implícito: semente 1 feita; faltam as sementes 2-4 do liso e do R3 (6 rodadas).
+6. Convergência em resolução num par liso + R3 (duas rodadas longas).
+7. Decidir o destino do arranjo aleatório.

@@ -431,9 +431,13 @@ class MarangoniForce(Equation):
 
 
 class LinearDrag(Equation):
-    def __init__(self, dest, sources, gamma_base, gamma_mature=0.0):
+    # implicito = 1: o arrasto sai de `au` e vai para `gdrag`, que o CustomEulerStep usa em
+    # u_{n+1} = (u_n + dt*au)/(1 + dt*gdrag) — estavel e sem oscilar para qualquer gamma*dt
+    # (VULNERABILIDADES_DEFESA.md 1.2). ax_drag continua sendo -gamma*u, so para o log.
+    def __init__(self, dest, sources, gamma_base, gamma_mature=0.0, implicito=0.0):
         self.gamma_base = -gamma_base
         self.gamma_mature = -gamma_mature
+        self.implicito = implicito
         super(LinearDrag, self).__init__(dest, sources)
 
     def loop(
@@ -447,6 +451,7 @@ class LinearDrag(Equation):
         d_rho_b_grown,
         d_ax_drag,
         d_ay_drag,
+        d_gdrag,
     ):
         rho_b = d_rho_b_grown[d_idx]
         gamma_eff = self.gamma_base + self.gamma_mature * rho_b * rho_b
@@ -454,8 +459,12 @@ class LinearDrag(Equation):
         acc_y = gamma_eff * d_v[d_idx]
         d_ax_drag[d_idx] = acc_x
         d_ay_drag[d_idx] = acc_y
-        d_au[d_idx] += acc_x
-        d_av[d_idx] += acc_y
+        if self.implicito > 0.5:
+            d_gdrag[d_idx] = -gamma_eff
+        else:
+            d_gdrag[d_idx] = 0.0
+            d_au[d_idx] += acc_x
+            d_av[d_idx] += acc_y
         d_au_drag[d_idx] = (acc_x * acc_x + acc_y * acc_y) ** 0.5
 
 

@@ -2800,6 +2800,55 @@ Calibracao pos-Passes A-I.7. **MARCO I.7:** Transicao blob→dendritico confirma
     Declarar na tese: e um dispositivo numerico do rastro (como o proprio rastro), que remove um
     erro do alvo-doador em bolsoes; nao e fisica do pilar.
 
+111. **A RUGOSIDADE ATRAPALHA O SWARM POR BLOQUEIO, NAO POR ATRITO: dose monotonica em tres
+    pontos, o contato direto PARA a ponta e a dose aumenta quantas pontas tocam um pilar** (serie
+    R1-R4 completa no baseline Wendland, 2026-12-16; `docs/CRITERIOS_RUGOSIDADE.md` §21.9-§24):
+
+    **(A) Dose** (razao pareada pela semente contra o liso Wendland, 4 sementes, janelas da §21.7;
+    faixa de ruido da media +-0.014 no raio e +-0.020 na expansao):
+
+    | | phi | contatos/braco | `R99`/liso | `dR/dt`/liso |
+    |---|---:|---:|---:|---:|
+    | R1 (Lambda 28) | 11.6% | 1.50 | 0.926 | 0.899 |
+    | R2 (Lambda 20) | 22.7% | 2.38 | 0.879 | 0.813 |
+    | R3 (Lambda 16) | 35.4% | 4.02 | **0.792** | **0.637** |
+
+    Monotonico nas duas grandezas, cada dose fora do ruido e o R3 abaixo do R2 nas 4 sementes. A
+    extrapolacao linear no NUMERO DE CONTATOS por braco previu o raio do R3 na terceira casa (0.791
+    contra 0.792); em phi errou mais: o efeito por contato e ~constante (§15.4). No R3 o vao entre
+    pilares (6 dx) e mais estreito que o braco (9-10.5 dx) e a colonia perde os dedos longos — vira
+    frente lobulada que ocupa os canais, ainda expandindo a 0.64 do liso (nao e colonia presa).
+
+    **(B) Atrito explica no maximo um setimo.** O R4 e o liso com `gamma` x 1.0116, fator casado
+    offline a potencia que os pilares tiram da colonia no R3 (contato 0.1-0.25% + parede viscosa
+    ~1% do arrasto). R4/liso: `R99` 0.988 (6% da perda do R3), `dR/dt` 0.949 +- 0.040 (14%; na borda
+    da refutacao pre-registrada, registrado como nao confirmado). A frenagem e geometrica.
+
+    **(C) Mecanismo** (`tools/desfecho_contato.py`, populacao fixa das 20 vivas mais externas): um
+    lider a < 1 dx de um pilar PARA em 47-82% dos intervalos contra 6-13% dos livres, e avanca
+    0.1-0.35 dx por quadro contra 2.3-3.7. O que a dose muda e a FREQUENCIA: a fracao do tempo dos
+    lideres a < 3 dx de pilar vai de 16% (R1) a 72% (R3). As extincoes de pontas dobram (24 -> 56) e
+    passam a ser quase todas junto a pilar (21% -> 93%) — a perda dos bracos e morte de pontas no
+    contato, nao afinamento.
+
+    **(D) Ressalvas que entram junto na tese:**
+    1. **A ORDEM R1 > R2 depende do termo de colonizacao** (§21.11): sem ele (`k_col` = 0, 8
+       sementes) a frenagem continua (R1 0.925, R2 0.904, fora do ruido), mas R1 e R2 ficam dentro
+       de um erro padrao e a dispersao entre sementes sobe 3-10x. A dose monotonica e resultado do
+       modelo COM o termo.
+    2. **O recrutamento induzido pelo pilar e estrutural ao gate absoluto da colonizacao** (§21.10):
+       o pilar represa `c_s` (excesso atras dele +0.05, +0.13, +0.34 nas tres doses) e o limiar fixo
+       `COL_CS_MIN` faz as rugosas recrutarem 1.4-10x o liso (2-10% de escuras no painel). Nenhum
+       limiar nem o gate por suporte de colonia removeram o vies sem mudar o liso. Declarar como
+       fechamento numerico.
+
+    **(E) Regra de metodo — decima ocorrencia da armadilha de composicao (cf. #46, #53, #56, #62,
+    #68, #110):** a definicao de lider por faixa (`r >= 0.7 R99`) englobava quase toda a frente no
+    R3 (~2050 observacoes contra ~500 no R1), e o "lider livre" passava a avancar 0.15 dx por quadro,
+    incompativel com a expansao medida. **Ao comparar configuracoes cuja FORMA muda, defina a
+    populacao por contagem fixa (os N mais externos), nunca por limiar relativo a um raio que a
+    propria forma desloca.** `tools/desfecho_contato.py` usa a populacao fixa por padrao.
+
 75. **A LARGURA DO BRACO: cintura em r/R99=0.65, barriga em 0.83, razao 2.1x — e a barriga
     ACOMPANHA A FRENTE. Quatro alavancas refutadas por medicao antes de rodar, e o
     `contrast_cs` invalidado como orcamento** (diagnostico sobre o P5, 2026-09-03):
@@ -6144,6 +6193,13 @@ Fechamento da linha do "vacuo dos dendritos". Confirmou-se que o problema era **
 > paredes onduladas), com fluxo zero de `cs` e `c_n` nos pilares e forca de contato de Monaghan &
 > Kajtar (2009). O hook `guard_pass_l.py` segue ativo; o codigo novo usa a escotilha
 > `# pass-l-aprovado: <motivo>` que ele preve, um trecho por vez.
+
+> **SERIE PRE-REGISTRADA R1-R4 COMPLETA (2026-12-16, licao #111).** Sobre o baseline Wendland (§7),
+> com 4 sementes por dose: a rugosidade freia a colonia de forma monotonica com a dose (`R99`/liso
+> 0.926, 0.879, 0.792; `dR/dt`/liso 0.899, 0.813, 0.637), por bloqueio e nao por atrito (o R4 casado
+> explica no maximo 14% da perda), e o mecanismo e a parada das pontas no contato direto. Proximo
+> passo: texto e figuras do capitulo (`plots/serie/`). Pendencias que nao mudam a conclusao: quimica
+> com 4 sementes, mais sementes para o R4.
 
 
 > ⚠️ **PRE-REQUISITO ATUALIZADO (2026-05-01):** Pass L agora requer **Pass M (substrato consumivel) implementado e validado primeiro**. So apos a simulacao reproduzir a morfologia de [reference.jpg](reference.jpg) com **dendritos finos AR≥1:5 + agar limpo entre eles** (Pass M criterio), iniciar Pass L. Ver §1 Objetivo 1, §2.2 e §10 Proibicoes.

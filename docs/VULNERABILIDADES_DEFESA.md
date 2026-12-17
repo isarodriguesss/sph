@@ -45,6 +45,38 @@ refinamento global (A3, §12) foi planejado e nunca rodado.
 raio ficar em 0.79 ± 0.02, o ponto fecha. Custo estimado: algumas horas por rodada (o tempo de
 parede escala com N × passos).
 
+**Teste pré-registrado (2026-12-17, escrito antes de rodar).** Esquema final (arrasto implícito,
+viscosidade corrigida), `dx` 1.5× menor: `x_dim` = 391 em `[-7, 7]`, `dx` = 0.0359 (era 0.0538),
+2.25× mais partículas. Rodadas: liso e R3, sementes 1 e 2,
+`runs/swarm/P2R23_bolsao[_s2]_wendland_hr` e `runs/rugosidade/R3a_bolsao[_s2]_wendland_hr`.
+Lançadas quando a série `_v2` terminar. Referência: a série `_v2` na resolução atual, 4 sementes.
+
+*Quais parâmetros em `dx` mudam.* Os que representam **tamanho físico** são multiplicados por
+1.5, para a geometria em unidades do domínio ficar a mesma; os que são **numéricos** (alcance do
+kernel, distâncias de vizinhança, deslocamento mínimo) ficam em `dx`.
+
+| parâmetro | atual | alta resolução | por quê |
+|---|---:|---:|---|
+| `x_dim`, `y_dim` | 261 | 391 | `dx` 1.5× menor |
+| `PILAR_A` (diâmetro) | 10 dx | 15 dx | tamanho físico |
+| `PILAR_LAMBDA` (R3) | 16 dx | 24 dx | tamanho físico |
+| `PILAR_ANEL_R` / `DENS_R` / `FLUIDO_R` | 4.6 / 4.9 / 5.4 dx | 7.1 / 7.4 / 7.9 dx | raio × 1.5, com o mesmo afastamento da superfície em dx (−0.4, −0.1, +0.4) |
+| `PILAR_K` | 0.005 | 0.00148 (× 1/1.5³) | critério da calibração (plano §4): mesma aceleração a 0.5 dx da superfície; `a ∝ K/h_w³` |
+| `RASTRO_W` | 5 dx | 7.5 dx | largura física do rastro |
+| `RASTRO_BAIA` | 2 dx | 3 dx | distância física de guarda |
+| `RASTRO_PONTA_LINK` | 6 dx | 9 dx | distância física entre líderes do mesmo grupo |
+| `INSERT_MAX`, `WAKE_MAX` | 100, 150 | 225, 338 | teto por chamada em número de partículas: × 2.25 (mesma área) |
+| `PILAR_HW`, `WAKE_DISP`, `WAKE_PROX`, `INSERT_PROX`, `WAKE_RING_RATIO`, `RASTRO_PASSO_MOV`, `SHIFT_CAP` | — | iguais | numéricos |
+| `INSERT_FREQ`, `WAKE_FREQ`, `print_freq` | — | iguais (em iterações) | o `dt` fica ~20% menor, então disparam um pouco mais em tempo físico |
+
+*Predição:* se o resultado não depende da resolução, a razão R3/liso fica dentro da dispersão entre
+sementes da série `_v2`: raio a ± 0.03 da média `_v2`, expansão a ± 0.08. O `R99` do liso fica a
+± 5% do `_v2`. A dinâmica dos dispositivos de construção do corpo (rastro, wake) depende de `dx` e
+pode mudar a forma dos braços sem mudar o raio.
+
+*Refuta:* razão do raio fora de ± 0.05 da média `_v2` nas duas sementes. Nesse caso, a frenagem
+depende da resolução, e a conclusão quantitativa da série precisa de ressalva.
+
 ### 1.2 O arrasto linear é integrado explicitamente com γ·dt acima de 1 — **Alta, verificar**
 
 **Onde:** `LinearDrag` (`src/equations.py:433`), `γ_eff = γ(1 + 1.5 ρ_b²)`, de 60 a 150. Ele
@@ -129,6 +161,31 @@ números da tese.
 as explícitas). Se a média das 4 razões ficar a menos de ± 0.02 da explícita (0.792), o arrasto
 explícito está validado para a série; se não, a série inteira deve migrar para o implícito.
 
+**Resultado das 4 sementes (2026-12-17).** Razão R3/liso, explícito × implícito, pareada por
+semente:
+
+| | s1 | s2 | s3 | s4 | média explícito | média implícito | diferença média |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| raio | 0.768 → 0.796 | 0.804 → 0.829 | 0.796 → 0.797 | 0.799 → 0.802 | 0.792 | 0.806 | **+0.014** |
+| expansão | 0.617 → 0.644 | 0.638 → 0.750 | 0.676 → 0.675 | 0.619 → 0.729 | 0.637 | 0.700 | **+0.062** |
+| motor na frente | 0.412 → 0.505 | 0.455 → 0.436 | 0.603 → 0.609 | 0.404 → 0.333 | 0.468 | 0.471 | +0.003 |
+
+- **Raio: passa no critério pré-registrado** (diferença média 0.014, abaixo de 0.02). A perda de
+  raio do R3 fica em 19-21% nos dois esquemas.
+- **Expansão: muda.** Duas sementes sobem 0.11; a média passa de 0.637 para 0.700 (desvio da
+  diferença 0.058, erro padrão 0.029, ou seja, ~2 erros padrão). Com o implícito, o R3 perde 30%
+  de expansão em vez de 36%. O explícito superestima a frenagem da expansão em cerca de um sexto.
+- **Motor: não muda** na média.
+- **Custo:** misto. O R3 implícito usa menos iterações (2200-2600 contra 2800-3400); o liso, mais
+  (2800-3800 contra 2600).
+
+**Conclusão:** a conclusão qualitativa se mantém (o R3 continua muito abaixo do liso, 0.81 no raio
+e 0.70 na expansão, e a frenagem é por bloqueio). Mas o número da expansão depende do esquema, e o
+implícito é o correto para `γ·dt` ~ 1. **Recomendação:** adotar o arrasto implícito como baseline,
+junto com a correção da viscosidade artificial (1.3), que também já muda o baseline, e refazer a
+série uma vez com o esquema final (liso, R1, R2, R3 e R4, 4 sementes), antes da convergência em
+resolução (1.1) e das novas realizações do aleatório (5.5).
+
 Se mudar, é um achado que precisa ser corrigido antes da defesa. Ancoragem: estabilidade de
 termo rígido em integrador explícito (Liu §4.2; Violeau §5).
 
@@ -168,6 +225,26 @@ e a Marangoni (#86-E), e na colônia `cs` ≈ 0.35-0.48 já está perto de `c0 =
 deve ficar dentro da diferença entre duas realizações (± 0.019 no raio, ± 0.04 na expansão) da
 explícita s1 (raio 0.768, expansão 0.617). *Refuta:* fora de ± 0.03 no raio ou ± 0.08 na
 expansão.
+
+**Resultado (2026-12-17):**
+
+| R3/liso, semente 1 | explícito | viscosidade corrigida | diferença | refuta se |
+|---|---:|---:|---:|---:|
+| raio | 0.768 | 0.807 | +0.039 | > ± 0.03 |
+| expansão | 0.617 | 0.617 | 0.000 | > ± 0.08 |
+| motor na frente | 0.412 | 0.282 | −0.130 | — |
+| `R99` liso / R3 | 3.406 / 2.617 | 3.348 / 2.700 | | |
+
+**Formalmente refutado no raio, mas o teste estava mal desenhado.** O explícito da semente 1 é o
+menor das quatro sementes (0.768 contra 0.796-0.804 nas outras). Qualquer perturbação gera uma nova
+realização, e ela tende a cair perto da média: o arrasto implícito na mesma semente deu 0.796, e nas
+sementes 3 e 4, onde o explícito já estava na média, mudou o raio em menos de 0.003. O +0.039 é
+compatível com regressão de uma realização extrema, não com efeito da viscosidade. A expansão,
+idêntica, aponta no mesmo sentido.
+
+**Lição de método:** teste de uma semente só é interpretável se a semente escolhida não for um
+extremo da série. Aqui não foi conferido antes. A decisão vem da série refeita com o esquema final
+(4 sementes), que já é o próximo passo pelo item 1.2.
 
 ### 1.4 Difusão explícita sem limite difusivo no `dt` — **Média**
 
@@ -343,8 +420,66 @@ que tamanho?"
 - Os resultados são razões e expoentes adimensionais.
 - A comparação com a literatura é por proporções (núcleo/R, AR, área/disco).
 
-**O que falta:** uma tabela explícita de ancoragem (dx ↔ mm, t ↔ h) com a incerteza. A §3 de
-`docs/REVISAO_RUGOSIDADE_SIMULACAO.md` já reconhece que "o problema de escala é grande".
+**Tabela de ancoragem (2026-12-17).** Comprimento pela largura do braço de PA14 ([T11], 2-5 mm ≈
+5.6-8.7 dx, lição #100); tempo pela velocidade da borda do swarm de *P. aeruginosa*, ~3 mm/h
+(Deforet et al. 2014, *Nat. Commun.*, citado em PMC7206977 e PMC3955847), contra o `dR/dt` ≈ 0.08
+do liso em t ∈ [25, 48].
+
+| grandeza | simulação | `dx` = 0.4 mm | `dx` = 0.6 mm |
+|---|---|---:|---:|
+| unidade de comprimento | 1 (= 18.6 dx) | 7.4 mm | 11.1 mm |
+| `R99` do liso em t = 50 | 4.06 | 30 mm | 45 mm |
+| domínio | 14 × 14 | 104 mm | 156 mm |
+| velocidade da borda | 0.08 por unidade de t | 0.59 mm/t | 0.89 mm/t |
+| unidade de tempo (borda a 3 mm/h) | 1 | **0.20 h** | **0.30 h** |
+| janela t = 50 | 50 | **10 h** | **15 h** |
+| crescimento `r_growth` = 0.02/t | 0.02 | 0.10 /h (duplicação em 7 h) | 0.07 /h (duplicação em 10 h) |
+
+Uma segunda âncora dá tempo mais longo: o comprimento médio do tendril de PA14 em 24 h ([T12],
+16.85 mm em 0.6% de ágar) daria 1 t ≈ 0.85-1.3 h e t = 50 ≈ 42-64 h. A diferença vem de [T12] ser
+uma média que inclui a fase de latência, enquanto 3 mm/h é a velocidade da borda já em expansão.
+**Faixa defensável: 1 unidade de tempo ≈ 0.2-1 h, t = 50 ≈ 10-60 h, com 10-15 h pela âncora mais
+direta.**
+
+**Três consequências, que a banca pode cobrar:**
+1. **O domínio é maior que uma placa de Petri** (104-156 mm de lado contra 90 mm de diâmetro), e
+   em t = 50 a colônia já tem o raio da placa. Coerente com o swarming de PA14, que cobre a placa
+   em menos de um dia.
+2. **O crescimento é lento demais.** `r_growth` = 0.02 corresponde a duplicação em 7-10 h pela
+   âncora da borda (até ~44 h pela de [T12]); *P. aeruginosa* em meio rico duplica em menos de
+   1 h. O modelo cresce uma ou duas ordens de grandeza mais devagar que a bactéria, o que é a
+   versão em unidades físicas do item 3.1 (a colônia é construída, não crescida). A escolha foi
+   deliberada (lição #43: crescimento maior vira disco), mas tem de ser declarada.
+3. **Os parâmetros de transporte e reação em unidades físicas** (tabela abaixo).
+
+**Parâmetros convertidos** (2026-12-17; as duas colunas são as duas ancoragens do item acima, que
+andam juntas: `dx` = 0.4 mm com 1 t = 0.20 h, e `dx` = 0.6 mm com 1 t = 0.30 h):
+
+| parâmetro | modelo | `dx` 0.4 mm | `dx` 0.6 mm | referência física | leitura |
+|---|---:|---:|---:|---|---|
+| `D_ext` (surfactante no ágar) | 0.08 | 6.1e-9 m²/s | 9.2e-9 m²/s | monômero de ramnolipídeo: ~4-6e-10 m²/s (Stokes–Einstein, raio 0.5-0.7 nm, 30 °C); sem medida direta encontrada | **12-23× acima** |
+| `D` (surfactante no biofilme) | 1.5e-3 | 1.1e-10 m²/s | 1.7e-10 m²/s | idem, freado pela matriz | plausível |
+| `D_n` (nutriente no ágar) | 0.05 | 3.8e-9 m²/s | 5.7e-9 m²/s | sacarose em ágar 2%: 6.7e-10 m²/s (Hannoun 1985); aminoácidos em ágar 0.8%: ~1e-10-1e-9 (Miyamoto & Shimono 2022) | **6-9× acima** |
+| `D_n_int` (nutriente no biofilme) | 1e-4 | 7.7e-12 m²/s | 1.1e-11 m²/s | — | barreira de EPS, escolha de calibração |
+| decaimento de `c_s` no ágar | 0.019/t | meia-vida 7.4 h | 11 h | sem dado | fenomenológico |
+| decaimento de `c_s` na biomassa | 0.30/t | meia-vida 0.5 h | 0.7 h | sem dado | fenomenológico |
+| consumo de nutriente `k_n` | 0.5/t | 2.5 /h | 1.7 /h | — | — |
+| reposição `k_src` | 0.3/t | repõe em 0.7 h | 1.0 h | ágar como reservatório 3D | coerente com regime *nutrient-rich* ([T2]) |
+| colonização `k_col` | 0.03/t | 0.15 /h | 0.10 /h | — | — |
+| alcance do surfactante fora da colônia `L_D_ext = √(D_ext/λ_ágar)` | 2.07 | 15 mm | 23 mm | frente de inchamento do gel por ramnolipídeo: ~10 mm em 6 h ([T13]) | mesma ordem |
+| largura do braço | 9-10.5 dx | 3.6-4.2 mm | 5.4-6.3 mm | tendril de PA14: 4.4 mm em média (Kotian et al. 2018) | **concorda** |
+| comprimento do braço (~2.5 unidades) | 2.5 | 19 mm | 28 mm | tendril de PA14: 16.85 mm em 24 h (Kotian et al. 2018) | mesma ordem, mais longo |
+
+**Leitura:** as dimensões dos braços e o alcance do surfactante caem na ordem certa. As
+difusividades no ágar ficam uma ordem de grandeza acima das moleculares, o que é coerente com o
+modelo representar o transporte numa camada 2D única (filme líquido sobre o ágar, com advecção
+que o modelo não resolve explicitamente). Na tese, devem ser apresentadas como **difusividades
+efetivas**, calibradas pela morfologia, com essa comparação explícita, e não como valores
+moleculares. Os decaimentos não têm referência e são fenomenológicos.
+
+*Nota de consistência:* o `tools/diag_conservacao.py` usa `L_D_ext` = 1.03 (o valor antes do
+P2R15) para a escala `g_ref` do item 2.7. Com o valor atual, 2.07, `g_ref` cai à metade e a fração
+de células "com gradiente fraco" fica menor; a conclusão (nenhuma líder afetada) não muda.
 
 ### 2.2 O motor é Marangoni, e a literatura de PA14 aponta pressão osmótica — **Alta**
 
@@ -802,6 +937,43 @@ interação com a frente acontece. Rugosidade menor que `dx` não é representá
 Isso precisa de uma resposta pronta, idealmente com exemplos experimentais de obstáculos
 milimétricos (a revisão cita alguns).
 
+**Em milímetros** (âncora do item 2.1, `dx` = 0.4-0.6 mm):
+
+| | dx | mm |
+|---|---:|---:|
+| diâmetro do pilar | 10 | 4-6 |
+| espaçamento R1 / R2 / R3 | 28 / 20 / 16 | 11-17 / 8-12 / 6.4-9.6 |
+| vão entre pilares no R3 | 6 | 2.4-3.6 |
+| largura do braço (liso) | 9-10.5 | 3.6-6.3 |
+
+O pilar é, portanto, um obstáculo milimétrico, da largura de um braço: a pergunta que a série
+responde é "obstáculos do tamanho do braço freiam a colônia?", não "rugosidade microscópica altera
+a adesão". Tem de estar escrito assim no capítulo.
+
+**Apoio experimental para obstáculos milimétricos (2026-12-17).** Há um precedente direto, com a
+mesma espécie e cepa, e com o mesmo tipo de condição de contorno do modelo:
+
+- **Kotian, Harkar, Joge, Mishra, Zafal, Singh & Varma (2018), "Spatial Awareness of a Bacterial
+  Swarm", arXiv:1806.02995.** *P. aeruginosa* PA14 em PGM com 0.6% de ágar, placas de 90 mm,
+  24 h. Obstáculos inertes de PDMS (e de vidro, em menor número), de várias formas, meio imersos no
+  ágar. Os tendrils contornam o obstáculo e mudam de direção antes de tocá-lo: a detecção a até
+  **5 mm** aparece em cerca de 80% dos experimentos. Os tendrils têm largura média de **4.4 mm** e
+  comprimento médio de **16.85 mm** (é a fonte das medidas de [T12]). O tamanho do obstáculo não é
+  dado em mm; o texto diz que ele é comparável à mancha de um mutante na placa e menor que o espaço
+  entre os braços, ou seja, da mesma escala milimétrica do nosso pilar (4-6 mm).
+- **Kotian et al. (2020), "Active modulation of surfactant driven flow instabilities by swarming
+  bacteria", *Phys. Rev. E* 101, 012407 (arXiv:1903.04357).** Reproduz o contorno dos obstáculos com
+  o modelo de Trinschek et al. ([T1]), representando o obstáculo como **região sem fluxo** — a mesma
+  condição impermeável dos nossos pilares para `c_s` e `c_n` (item 5.3).
+
+**Como usar na tese:** os pilares do modelo estão na escala dos obstáculos de PDMS de Kotian et al.,
+que é a escala do braço. A diferença a declarar: lá a colônia **desvia antes** do contato
+(sensoriamento a distância, atribuído a um sinal químico refletido pela parede); no nosso modelo, a
+§24 mede as pontas **parando** no contato. O represamento de `c_s` em volta do pilar (§25) é o
+análogo do sinal refletido, mas o desvio prévio não foi medido no modelo. Isso é uma comparação
+direta possível com a série atual: medir se os líderes mudam de direção antes de chegar a 1 dx do
+pilar.
+
 ### 5.3 Contorno do pilar construído — **Média**
 
 **Onde:**
@@ -1061,17 +1233,18 @@ contradição em escolha declarada.
 
 | # | ponto | gravidade | estado da resposta | ação |
 |---|---|---|---|---|
-| 1.2 | arrasto explícito com γ·dt > 1 | alta | média: 1 semente com implícito muda o raio do R3 em +0.028 (não refuta, sai da tolerância) | implícito nas sementes 2-4 |
+| 1.2 | arrasto explícito com γ·dt > 1 | alta | medido em 4 sementes: raio estável (+0.014), expansão +0.062 | adotar o implícito e refazer a série |
 | 1.1 | sem convergência em resolução | alta | média: argumento pareado | 1 par liso + R3 a 1.5× |
 | 3.1 | colônia construída, não crescida | alta | média | figura OSM0 × baseline e frase de método |
 | 4.1 | largura do braço é parâmetro | alta | média | separar o que é física do que é reconstrução |
 | 5.5 | aleatório com 1 realização | alta | fraca | mais realizações ou tirar da defesa |
-| 5.2 | escala do pilar | alta | fraca | tabela de ancoragem e exemplos experimentais |
+| 5.2 | escala do pilar | alta | boa: pilar 4-6 mm, mesma escala dos obstáculos de PDMS de Kotian et al. (PA14) | medir desvio antes do contato, para comparar com Kotian |
+| 2.1 | escala física | alta | boa: tabela dx ↔ mm, t ↔ h e parâmetros convertidos; braços e halo na ordem certa; difusividades 6-23× acima das moleculares; crescimento lento demais | declarar como efetivas; ver 3.1 |
 | 2.2 | Marangoni × osmótico | alta | boa (#85) | frase pronta ligando a §24 |
 | 2.3 / 2.4 | teto de `cs`; sem seleção de escala | alta | boa (#106-G) | usar a formulação já redigida |
 | 3.5 | colonização sem base biológica | alta | boa (§21.11) | declarar a dependência da ordem R1 > R2 |
 | 5.1 | Pass L sem critério atingido | alta | boa | citar a decisão e o desenho pareado |
-| 1.3 | `cs` como velocidade do som | média | corrigido por renome (`c_s`); teste do efeito rodando | registrar o resultado do par |
+| 1.3 | `cs` como velocidade do som | média | corrigido por renome; 1 semente inconclusiva (raio +0.039 numa semente extrema, expansão igual) | entra na série refeita |
 | 1.4 | difusão sem limite no `dt` | média | boa: picos raros, `dt` médio sempre abaixo | declarar |
 | 2.9 | ruído sin(8θ) congelado | média | boa (#107) | declarar no método |
 | 7.1 | código × documentação | média | feito (tabela do §7) | renomear `OxigenConsumption` |

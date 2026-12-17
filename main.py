@@ -31,8 +31,8 @@ mu = 0.020
 gamma = 60.0
 # True: arrasto integrado implicitamente, u = (u + dt*a)/(1 + dt*gamma_eff); com gamma*dt ~ 1
 # o explicito faz a velocidade trocar de sinal a cada passo (VULNERABILIDADES_DEFESA.md 1.2).
-# False reproduz o baseline bit-a-bit.
-DRAG_IMPLICITO = False
+# Baseline desde 2026-12-17 (VULNERABILIDADES_DEFESA.md 1.2); False reproduz a serie anterior.
+DRAG_IMPLICITO = True
 alpha_mon = 0.12
 c0 = 0.35
 

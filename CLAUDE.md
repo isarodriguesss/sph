@@ -680,6 +680,11 @@ conda install mpi4py -c conda-forge
 
 ## 7. Parametros Calibrados (branch `ram-8827-v1`)
 
+> **BASELINE ATUALIZADO (2026-12-17, decisao da usuaria):** o mesmo de baixo com o arrasto IMPLICITO
+> (`DRAG_IMPLICITO = True`) e a viscosidade artificial corrigida (surfactante renomeado para `c_s`,
+> `cs` = `c0`), `docs/VULNERABILIDADES_DEFESA.md` 1.2 e 1.3. Nao reproduz a serie anterior bit-a-bit;
+> a serie inteira foi refeita como `*_wendland_v2` (liso, R1, R2, R3, R4, 4 sementes).
+>
 > **BASELINE = P2R23 + `RASTRO_BOLSAO` com kernel WENDLAND C2, e na rugosidade so o pilar do
 > inoculo removido (2026-12-16, decisao da usuaria — `docs/CRITERIOS_RUGOSIDADE.md` §21.9).**
 > `main.py` e `src/` estao BIT-A-BIT iguais ao snapshot de `runs/rugosidade/R1a_bolsao_wendland`;
@@ -824,8 +829,8 @@ historico completo esta no §9 e nas licoes.
 |---|---|---|:---:|---|
 | Discretizacao | kernel | `KERNEL`, `H_FACTOR` | Wendland C2, `h = 1.92 dx` | §7 baseline Wendland (CRITERIOS §21.9), licao #89 |
 | | grade / dominio | `x_dim`, `y_dim`, dominio | 261 x 261 em `[-7, 7]²`, `dx = 0.0538` | 2026-08-06 |
-| | passo de tempo | `Solver` | adaptativo, `cfl = 0.4`, inicial 5e-5; SEM criterio de arrasto (`2/γ`) nem difusivo (`h²/4D`) | VULNERABILIDADES 1.2, 1.4 |
-| | integrador | `CustomEulerStep` | Euler explicito; clamps `ρ_b∈[0,1]`, `cs≥1e-9`, `c_n∈[1e-9,1]` | — |
+| | passo de tempo | `Solver` | adaptativo, `cfl = 0.4`, inicial 5e-5; sem criterio difusivo (`h²/4D`); o arrasto implicito dispensa o de `2/γ` | VULNERABILIDADES 1.2, 1.4 |
+| | integrador | `CustomEulerStep` | Euler; desde 2026-12-17 o arrasto e IMPLICITO (`DRAG_IMPLICITO = True`, `u = (u + dt·a)/(1 + dt·γ_eff)`); clamps `ρ_b∈[0,1]`, `c_s≥1e-9`, `c_n∈[1e-9,1]` | VULNERABILIDADES 1.2 |
 | Mecanica | viscosidade | `mu` | 0.020, `μ_eff = μ·min(ρ, 1)` | K.23 |
 | | visc. artificial | `alpha_mon` | 0.12; desde 2026-12-17 o surfactante e `c_s` e `cs` = `c0` (velocidade do som lida pelo PySPH); antes `cs` era o surfactante (licao #86-E) | K.23 |
 | | arrasto | `gamma`, `LinearDrag` | 60.0, `γ_eff = γ(1 + 1.5 ρ_b²)` | Pass I.4 |

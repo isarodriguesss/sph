@@ -74,10 +74,24 @@ cresce e o `dt` encolhe. Ou seja, a estabilidade vem de autorregulação, não d
   M-B.9a, mas noutro contexto.
 - O `dt` médio é de ordem 1/γ, e a autorregulação existe.
 
-**O que falta:**
-1. Contar as partículas com `γ_eff·dt > 1` ao longo de uma rodada inteira.
-2. Rodar uma vez com o arrasto implícito no integrador (uma linha em `CustomEulerStep`) e mostrar
-   que a dose não muda.
+**Medido nas 21 rodadas da série** (`tools/diag_dt.py`, 2026-12-17). Partículas livres e em
+movimento (`|u| > 1e-3`, não pinadas), somadas sobre os quadros de cada rodada:
+
+| | γ·dt mediano (log) | com `γ_eff·dt > 1` | com `γ_eff·dt > 2` |
+|---|---:|---:|---:|
+| liso (4 sementes) | 0.83-1.17 | 32-59% | 9-33% |
+| R1, R2, R3 (12 rodadas) | 0.93-1.14 | 23-65% | 0.3-26% |
+| R4 (4 sementes) | 0.82-1.19 | 38-49% | 0.2-11% |
+| R1 aleatório | 1.11 | 24% | 4% |
+
+O problema não é raro nem localizado: em todas as rodadas, de um quarto a dois terços das
+partículas em movimento estão no regime em que a velocidade troca de sinal a cada passo. Em
+alguns quadros (`dt` até 0.049), todas passam de `γ·dt = 2`. Não há explosão porque o `dt`
+seguinte encolhe. O efeito sobre a dose é desconhecido; como aparece em todas as doses e no liso,
+pode cancelar na razão pareada, mas isso precisa ser medido, não suposto.
+
+**O que falta:** rodar um par liso + R3 de uma semente com o arrasto implícito no integrador (uma
+linha em `CustomEulerStep`) e mostrar que a razão do raio e da expansão não muda.
 
 Se mudar, é um achado que precisa ser corrigido antes da defesa. Ancoragem: estabilidade de
 termo rígido em integrador explícito (Liu §4.2; Violeau §5).
@@ -114,8 +128,13 @@ passos.
 **Resposta disponível:** o teto `(1 − cs/cs_max)` e a frequência baixa dos `dt` grandes impedem a
 explosão. Não houve `max_cs` acima do teto nas rodadas do baseline, o que é verificável no log.
 
-**O que falta:** mostrar a fração de passos acima do limite. Ou limitar `dt ≤ h²/(4 D_max)` e
-mostrar que nada muda.
+**Medido** (`tools/diag_dt.py`, 21 rodadas). O `dt` médio por janela de 200 iterações nunca passa
+do limite do surfactante (0.0334). O `dt` instantâneo dos quadros passa em 0-36% deles (mediana
+7%), com máximo de 0.049, ou seja, 1.5× o limite. O limite do nutriente (0.053) nunca é
+ultrapassado. São picos isolados, e nenhuma rodada teve `max_cs` acima do teto.
+
+**O que falta:** declarar. Ou, se o arrasto implícito (1.2) for adotado, limitar também
+`dt ≤ h²/(4 D_ext)`, que custa pouco porque os picos são raros.
 
 ### 1.5 Integrador de primeira ordem com clamps não conservativos — **Baixa**
 
@@ -680,9 +699,9 @@ registradas, e o protocolo exige o registro. Apresentar como rigor, não como fa
 | decaimento de `cs` no ágar | 0.125 λ (`AGAR_CS_LAMBDA`) | 0.5 λ (§7) |
 | nome da classe de nutriente | `OxigenConsumption` | nutriente `c_n` |
 
-A tabela do §7 descreve o C4 e não o baseline atual. É o tipo de inconsistência que um membro da
-banca encontra ao abrir o código. **Ação barata:** reescrever a tabela de parâmetros do baseline a
-partir do `main.py`.
+**Feito em 2026-12-17:** a tabela do §7 do CLAUDE.md foi reescrita a partir do código, e a Frente 3
+do §3.2 corrigida. Falta o nome da classe `OxigenConsumption`, que fica para quando o código for
+mexido (renomear muda o HDF5 dos testes bit-a-bit).
 
 ### 7.2 Dados de rodadas — **Média**
 
@@ -704,7 +723,7 @@ teste de regressão do baseline.
 
 | # | ponto | gravidade | estado da resposta | ação |
 |---|---|---|---|---|
-| 1.2 | arrasto explícito com γ·dt > 1 | alta | fraca: não testado | rodar 1 par com arrasto implícito; contar partículas com γ_eff·dt > 1 |
+| 1.2 | arrasto explícito com γ·dt > 1 | alta | fraca: medido (23-65% das partículas em movimento acima de 1), efeito na dose não testado | rodar 1 par com arrasto implícito |
 | 1.1 | sem convergência em resolução | alta | média: argumento pareado | 1 par liso + R3 a 1.5× |
 | 3.1 | colônia construída, não crescida | alta | média | figura OSM0 × baseline e frase de método |
 | 4.1 | largura do braço é parâmetro | alta | média | separar o que é física do que é reconstrução |
@@ -715,9 +734,9 @@ teste de regressão do baseline.
 | 3.5 | colonização sem base biológica | alta | boa (§21.11) | declarar a dependência da ordem R1 > R2 |
 | 5.1 | Pass L sem critério atingido | alta | boa | citar a decisão e o desenho pareado |
 | 1.3 | `cs` como velocidade do som | média | boa (inerte) | corrigir o bug e verificar |
-| 1.4 | difusão sem limite no `dt` | média | média | medir a fração de passos acima do limite |
+| 1.4 | difusão sem limite no `dt` | média | boa: picos raros, `dt` médio sempre abaixo | declarar |
 | 2.9 | ruído sin(8θ) congelado | média | boa (#107) | declarar no método |
-| 7.1 | código × documentação | média | — | reescrever a tabela do §7 |
+| 7.1 | código × documentação | média | feito (tabela do §7) | renomear `OxigenConsumption` |
 | demais | | média/baixa | documentadas | declarar |
 
 **O que mais rende antes da defesa**, em ordem de custo:

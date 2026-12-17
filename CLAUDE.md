@@ -434,7 +434,7 @@ A condicao de fingering exige que as forcas desestabilizadoras superem as estabi
 **Frente 3 — Fluxo induzido por Marangoni**
 - `F = -beta * nabla_cs * gate(|nabla_rho_b|)` ([equations.py:137-138](src/equations.py#L137-L138))
 - Gradiente simetrico SPH: `cs_ij = cs_j - cs_i` (Pass E.1); negacao aplicada via `self.beta = -beta` no construtor
-- Gate smoothstep em `grad_rho_b_mag in [0.05, 0.6]` restringe a forca a interface da colonia.
+- Gate smoothstep em `grad_rho_b_mag in [0.15, 0.5]` (padrao de `MarangoniForce`; o documento dizia [0.05, 0.6] ate 2026-12-17) restringe a forca a interface da colonia.
 - Requer campo `cs` com camada de transicao resolvida em >= 1.5*h.
 
 **Frente 4 — Pressao Osmotica (Equacao de van't Hoff)** *(a implementar — possivelmente unificada com Frente 6 pos-2026-05-02)*
@@ -814,43 +814,44 @@ conda install mpi4py -c conda-forge
 > **0 de 70982** particulas) estao documentadas com efeito medido em
 > [docs/BASELINE_C4_PARA_E5.md](docs/BASELINE_C4_PARA_E5.md).
 
-Calibracao pos-Passes A-I.7. **MARCO I.7:** Transicao blob→dendritico confirmada. `a_mar` pico **148**, selecao competitiva de dedos, tendril dominante formado. Difusao bi-escala (D_int/D_ext) e o mecanismo-chave para Mullins-Sekerka.
+**Tabela do baseline ATUAL (reescrita a partir de `main.py`, `src/scheme.py`, `src/equations.py` e
+`src/particles.py` em 2026-12-17 — `docs/VULNERABILIDADES_DEFESA.md` 7.1).** A tabela anterior
+descrevia o C4 e tinha quatro divergencias com o codigo (`c0` 0.8, pin `c_n<0.4`, decaimento no agar
+0.5λ e gate da Marangoni [0.05, 0.6]). A coluna "origem" aponta onde o valor foi decidido; o
+historico completo esta no §9 e nas licoes.
 
-| Parametro | Variavel | Valor atual | Notas |
-|-----------|----------|:-----------:|-------|
-| Viscosidade | `mu` | **0.020** | K.23: I.2 revert parcial — coesão viscosa (I.2=0.012, pre-I.2=0.025) |
-| Arrasto (base) | `gamma` | 60.0 | `a_drag` = `gamma*v_term` = 6 em v=0.1 |
-| Arrasto (nucleo) | `gamma_mature` (scheme) | `1.5*gamma` | Pass I.4: razao core/edge 2.5x (era 0.3*gamma) |
-| Coef. Marangoni | `beta` | **5.0** | Pass T2d: T1 10→5 — reduz tracao amplificada na fronteira pela metade; razao `|F_mar|/B_tension` ~3000× |
-| Producao surfactante | `sigma` | **10.0** | Pass T2g: T2d 20→10 — desacelera saturacao cs; reduz mean_cs e tracao no rim. Baseline estavel ate t=100s sem fragmentacao (contrast_cs plateau ~12, a_pressure 3.0) |
-| Saturacao cs (T1) | `cs_max` | **0.5** | Pass T1: substitui growth_headroom+tip_boost+motile_boost+c_n_factor+k_consume por `(1-cs/cs_max)` |
-| Decaimento (agar) | `lambda_eff` (T1) | `0.5*lambda` = 0.075 | Pass T1; **codigo alinhado a doc so em B3 (2026-08-06)** — antes tinha `2λ` agar / `1λ` biofilme (invertido). B3 mediu: restaura `a_mar_bio_med` 2.95→**4.02** e cria o halo. Ver licao #42 |
-| Forca flagelar | `f0` | **3.0** | K.22: 0.5→3.0 — alvo teorico §8 (f0~γ·v_term/2=3); K.21 diagnosticou regime subcritico |
-| Difusao (biofilme) | `D` (`D_int`) | 1.5e-3 | Pass I.3: gradiente afiado na interface (`L_D_int`=0.93h) |
-| Difusao (agar) | `D_ext` | **0.08** | K.18 0.01→0.04; M-B.2 0.04→0.08; `L_D_ext=0.327`; habilita focalizacao Mullins-Sekerka |
-| Decaimento | `lambda_` | 0.15 | Manter — confina `cs` mas permite penetracao de `L_D_ext` |
-| Sumidouro enzimatico | `k_consume` | **1.0** | K.20 0.5→2.0; revisado M-B para 1.0; cs_∞(interior)≈0.10 |
-| Taxa crescimento | `r_growth` | **0.02** | M-B.7: K.21 0.15 → 0.02 — elimina tip pumping (bloqueio E). **B2 (2026-08-06) refutou 0.04 e 0.08**: colonia colapsa de R=4.92 p/ 3.46. Ver licao #43 |
-| Modelo producao | `sigma*qs*(1.2-rho_b)*noise*tip_boost*motile_boost*c_n_factor` | — | K.6 adicionou `tip_boost`, K.7 adicionou `motile_boost`, M-B.2 adicionou `c_n_factor` |
-| Visc. artificial Monaghan | `alpha_mon` | **0.12** | K.23: I.2 revert parcial — previne instabilidade de tração SPH (I.2=0.06, pre-I.2=0.15) |
-| Vel. som (EOS) | `c0` | 0.8 | B ~ 0.09; tensao `tension_ratio=0.08` (M-B.9b) |
-| Tensao superficial EOS | `tension_ratio` | **0.30** | Pass T2b: 0.20 → 0.30 — otimo local da alavanca (T2c=0.40 regrediu spikes +53/75% sem ganho morfologico); plateau de retornos atingido |
-| Nutriente (consumo) | `k_n` | 0.5 | M-B.2: taxa consumo bacteriano de c_n |
-| Colonizacao | `k_col` | **0.0** | Serie J REVERTIDA (2026-08-11). `0.03` quebrava o zero absorvente (77.6% → 0%) a 1.2% de custo no motor, mas REPROVOU em C2 de §2.5 (`frac(sigma_a<0.85)` 7.4% → 33.7%) e no contraste. Equacao preservada desligada — ver licoes #48/#49/#50 |
-| Nutriente (D agar) | `D_n` | **0.05** | M-B.2 0.02; **C1 (2026-08-07) 0.02→0.05** — `c_n` nos braços 0.47→0.61, o que ABRE o gate de `c_n` do `ParticleShift` sozinho. Ver licao #45 |
-| Shifting (cap) | `SHIFT_CAP` | **0.0006** | C4: otimo entre C3 (0.0003, pouco preenchimento) e C2 (0.001, sobre-excitado com picos de pressao em 42% das amostras) |
-| Shifting (gate) | `ParticleShift` | `rho_b ∈ [0.1, 0.8)` | C2 removeu a clausula `c_n ≥ 0.6`, que bloqueava **95%** da banda porque os braços estao depletados |
-| Nutriente (D biofilme) | `D_n_int` | **1e-4** | M-B.4: bi-escala — EPS bloqueia nutriente; `L_D_n_int=0.018` |
-| Gate BiomassGrowth | `c_n` | smoothstep [0.4, 0.8] | M-B.6/M-B.8. **Codigo tinha [0.6,0.9] ate B1 (2026-08-06)** — 2.7x mais restritivo que o documentado; corrigido, biomassa nos braços +71% sem pinning |
-| Pinning quimico | `c_n` | hard cutoff < 0.4 | M-B.8 [scheme.py:58]; M-B.9a confirmou — pinning rigido protege coesao (lição §22) |
-| Smoothing kernel | `h_factor` | 1.8*dx | ~35 vizinhos por particula |
-| Timestep | `dt` | 5e-5 | Adaptivo, CFL=0.4 |
-| Grade | `x_dim, y_dim` | **261x261** | 2026-08-06: 187→261 preservando dx (14/260=0.0538 vs 10/186=0.0538); 68 121 particulas |
-| Dominio | `x/y_min/max` | **[-7, 7]^2** | 2026-08-06: [-5,5]→[-7,7]. Em [-5,5] a colonia rompia a parede em t~51s (R_p99=6.40, 228 particulas alem de 4.8). Janela limpa: t ≲ 75s |
-| Orcamento do wake | `WAKE_MASS_BUDGET` | **0.12** | V2: 0.05→0.12. Conta **so** a massa adicionada pelo wake (B0) — antes usava massa TOTAL e o BiomassGrowth consumia o teto |
-| Cluster do wake | `WAKE_CLUSTER_MAX` | **7** | V1 testou 3 (mais alcance radial) e perdeu: `sig_all` 0.859 vs 0.920 |
-| Perturbacao inicial (rho_b) | `azimuthal_perturb` | `0.8*cos(8*theta)` | Pass K.12: N unificado em 8 (K.4 era N=5, K.11 N=10) |
-| Perturbacao inicial (noise) | `noise` | `1.0 + 0.6*sin(8*theta) + 0.01*rand()` | Pass K.12: N=8 coerente com rho_b |
+| Grupo | Parametro | Variavel / onde | Valor | Origem |
+|---|---|---|:---:|---|
+| Discretizacao | kernel | `KERNEL`, `H_FACTOR` | Wendland C2, `h = 1.92 dx` | §7 baseline Wendland (CRITERIOS §21.9), licao #89 |
+| | grade / dominio | `x_dim`, `y_dim`, dominio | 261 x 261 em `[-7, 7]²`, `dx = 0.0538` | 2026-08-06 |
+| | passo de tempo | `Solver` | adaptativo, `cfl = 0.4`, inicial 5e-5; SEM criterio de arrasto (`2/γ`) nem difusivo (`h²/4D`) | VULNERABILIDADES 1.2, 1.4 |
+| | integrador | `CustomEulerStep` | Euler explicito; clamps `ρ_b∈[0,1]`, `cs≥1e-9`, `c_n∈[1e-9,1]` | — |
+| Mecanica | viscosidade | `mu` | 0.020, `μ_eff = μ·min(ρ, 1)` | K.23 |
+| | visc. artificial | `alpha_mon` | 0.12 (o PySPH usa `cs` como velocidade do som — licao #86-E) | K.23 |
+| | arrasto | `gamma`, `LinearDrag` | 60.0, `γ_eff = γ(1 + 1.5 ρ_b²)` | Pass I.4 |
+| | EOS | `c0`, `tension_ratio` | 0.35, 0.30; `B = c0²/7`; fades em `ρ_b` (zero abaixo de 0.1, repulsao zero acima de 0.8), deficit cortado em 0.3 | T2b; correcao do `Group` (E5) |
+| | pin | `CustomEulerStep` | `u = v = 0` se `ρ_b ≥ 0.8` ou `c_n < 0.6` ou filler de insert (nunca o do wake) | K.17, M-B.8; 0.6 e o valor do codigo (licao #82) |
+| Motor | Marangoni | `beta`, `MarangoniForce` | 5.0; gate em `\|∇ρ_b\|` ∈ [0.15, 0.5] (padrao da classe); KGC no `∇cs` | T2d |
+| | flagelo | `FLAG_F0`, gate | 3.0; `ρ_b` ∈ [0.2, 0.6], pico 0.4; direcao `−∇cs/(\|∇cs\|+1e-9)`, sem KGC | K.22 |
+| Surfactante | producao | `sigma`, `HILL_K`, `CS_CEILING` | 11.1; `qs = ρ_b²/(ρ_b²+0.25²)`; teto `(1 − cs/0.5)`; `× noise × c_n/(c_n+0.1)` | serie E |
+| | difusao | `D`, `D_ext` | 1.5e-3 (biofilme) / 0.08 (agar), smoothstep em `ρ_b` ∈ [0.1, 0.5] | I.3, M-B.2 |
+| | decaimento | `lambda_`, `LAMBDA_BIO_RATIO`, `AGAR_CS_LAMBDA` | 0.15; `2λ = 0.30` com `ρ_b ≥ 0.1`; `0.125λ` no agar; salto em `ρ_b = 0.1` sem suavizar | P2R15, licao #98 |
+| | filler | `FILLER_CS_CONDUZ`, `FILLER_CS_LAMBDA` | conduz `cs` com `D_ext`, decai a `0.5λ`, nao produz, nao sente Marangoni | P2R23 |
+| Biologia | crescimento | `r_growth`, `BiomassGrowth` | 0.02, logistico; so com `ρ_b < 0.8`; gate `c_n` smoothstep [0.4, 0.8]; filler nao cresce | M-B.7, licao #43 |
+| | colonizacao | `k_col`, `COL_CS_MIN`, `COL_FILLER_DONOR` | 0.03; `cs > 0.3`; alvo = media do doador; filler doa | serie E, P2 (licao #88) |
+| | nutriente | `D_n`, `D_n_int`, `k_n`, `k_src` | 0.05 / 1e-4 (smoothstep `ρ_b` ∈ [0.05, 0.3]); consumo `0.5 ρ_b c_n`; fonte `0.3(1 − c_n)` | M-B.4, C1, N1/serie E |
+| Consistencia | shifting | `SHIFT_COEFF`, `SHIFT_CAP`, gate | 0.5, 0.0006 h; `ρ_b` ∈ [0.1, 0.8); sem correcao de Taylor dos campos | C4 |
+| | KGC | `KGC_DET_MIN` | 0.25 (fallback identidade) | Rota C |
+| Construcao do corpo | insert | `INSERT_*` | a cada 200 it.; `σ_a < 0.85` e `ρ_b > 0.5`; ate 100 | C3.4 |
+| | wake | `WAKE_*` | a cada 100 it.; mae `ρ_b > 0.05`; cluster 7; orcamento 0.12 da massa inicial | V2 |
+| | rastro | `RASTRO_*` | `W = 5 dx`, por segmento, lider a `r ≥ 0.7 R99` ou por movimento (0.4 R99); calota no lider externo; guarda de baia 2 dx; bolsao 0.7 | P2R16-P2R23, licao #110 |
+| | piso do filler | `FILLER_RHO_B_FLOOR` | 0.4 | P2R9 |
+| Condicao inicial | inoculo | `particles.py` | `ρ_b = exp(−(r/R_θ)⁴)`, `R_θ = 0.30 + 0.06 cos 8θ`, ruido `×(1 + 0.10 randn)` | K.12 |
+| | modulacao da producao | `NOISE_AMP` | `noise = 1 + 0.6 sin(8θ₀) + 0.01 rand`, CONGELADO na particula (θ₀ = angulo inicial) | K.12; VULNERABILIDADES 2.9 |
+| | semente | `SEED` | 20260806 (s1); 20260807-09 nas demais | §2.5 |
+| Pilares | geometria | `PILAR_*` | diametro 10 dx; rede triangular `Λ` = 28 / 20 / 16 dx (R1/R2/R3); pilar do inoculo removido | §12, CRITERIOS §8, §21.9 |
+| | contato | `PILAR_K`, `PILAR_CONTORNO` | 0.005, anel `β = 4`, `h_w = 0.4 dx`, kernel cubico proprio; projecao do shifting na parede | CRITERIOS §19, §20 |
+| | campos | sources | pilar entra em densidade, `σ_a`, viscosidade (no-slip) e shifting; NAO na pressao; fluxo zero de `cs` e `c_n` | plano §3, licao #110 |
 
 ---
 

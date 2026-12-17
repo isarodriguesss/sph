@@ -248,10 +248,19 @@ momento exatamente entre pares."*
    poucas linhas em `ViscousForce`, atrás de uma chave que desligada reproduz o baseline
    bit-a-bit, mais um par liso + R3 de uma semente para mostrar que a dose não muda (o mesmo
    desenho do teste do arrasto implícito, 1.2).
-2. **Diagnóstico do balanço interno.** Somar `Σ m·a_vis` só sobre as fontes fluidas (sem o pilar)
-   em cada quadro e reportar a razão `|Σ m·a_vis| / Σ m·|a_vis|`. Com a forma simétrica ela deve
-   ficar no nível de arredondamento; com a atual, mede o tamanho do desvio. Serve de evidência
-   para a frase da tese mesmo sem trocar a forma.
+2. **Diagnóstico do balanço interno — MEDIDO** (`tools/diag_conservacao.py momento`, semente 1,
+   t ≈ 20, 34 e 50, pares fluido-fluido). Razão `|Σ m·a_vis| / Σ m·|a_vis|`:
+
+   | | forma do solver | forma simétrica (controle) |
+   |---|---:|---:|
+   | liso | 1.7-2.1e-3 | ~1e-17 |
+   | R1 | 1.6-6.7e-3 | ~1e-17 |
+   | R3 | 3.6e-3 - 1.7e-2 | ~1e-17 |
+
+   A forma atual deixa de 0.2% a 1.7% da força viscosa sem par de reação. O controle simétrico dá
+   zero de máquina, o que confirma que a medida está certa. É pequeno, e a viscosidade já é pequena
+   diante do arrasto. A frase da tese pode usar o número: "a viscosidade conserva momento entre
+   pares a menos de 2% da sua própria magnitude".
 3. **Partículas inseridas herdando a velocidade da mãe** em vez de `u = 0`: o momento entra junto
    com a massa nova. É opcional, porque a partícula do wake fica atrás de uma ponta em movimento
    e é freada pelo arrasto em `1/γ` (~0.02 unidades de tempo), menos que um passo de saída.
@@ -426,8 +435,25 @@ Frente 3 do CLAUDE.md diz `[0.05, 0.6]`.
   menos consistente.
 - A Frente 5 escolheu a magnitude constante de propósito, para sobreviver à saturação.
 
-**O que falta:** medir quantas partículas no gate flagelar têm `|∇cs|` abaixo de um limiar de ruído.
-Se for desprezível, declarar; senão, pôr um limiar mínimo.
+**Medido** (`tools/diag_conservacao.py flagelo`, semente 1, gradiente recalculado com a fórmula do
+solver; referência `g_ref = c_max/L_D_ext = 0.49`). Células no gate do flagelo com `|∇c_s|` abaixo
+de 1% de `g_ref`, e a fração das células cuja força aponta para fora:
+
+| | t ≈ 20 | t ≈ 34 | t = 50 | para fora: gradiente forte | para fora: gradiente fraco |
+|---|---:|---:|---:|---:|---:|
+| liso | 1.3% | 6.1% | 13.9% | 96-97% | 35-55% |
+| R1 | 2.2% | 6.8% | 18.1% | 90-97% | 50-60% |
+| R3 | 15.7% | 14.4% | 21.1% | 81-87% | 44-69% |
+
+As células com gradiente forte empurram para fora em 81-97% dos casos. As de gradiente fraco ficam
+perto de 50%, ou seja, direção aleatória, e recebem a força cheia `f₀ = 3`. São 6-21% das
+flageladas depois de t ≈ 30, e mais nos rugosos: perto dos pilares o campo de `c_s` é mais plano
+(o pilar represa o surfactante, §25). **O ponto deixa de ser teórico:** é uma fonte de movimento
+espúrio que depende da dose.
+
+**Solução possível:** escalar a força pelo próprio gradiente abaixo de um limiar,
+`f = −f₀·g_F(ρ_b)·n̂·min(1, |∇c_s|/g_min)` com `g_min ≈ 0.01 g_ref`. Mantém a magnitude constante
+onde há direção (a escolha da Frente 5) e a anula onde não há. Exige um par liso + R3 de teste.
 
 ### 2.8 Arrasto, viscosidade e decaimento sem fundamentação — **Média**
 
@@ -630,6 +656,23 @@ O valor relativo parece pequeno porque a massa total inclui todo o ágar do dom�
 colônia, a parte numérica não é desprezível: no liso, as 1158 partículas inseridas equivalem a
 cerca de 11% das ~10 600 partículas da colônia em t = 50 (ligado ao 4.1: o corpo é construído
 pelos dispositivos).
+
+**Medido nas 20 rodadas da série** (`tools/diag_conservacao.py massa`, massa inserida sobre a
+massa da colônia em t ≈ 50):
+
+| | crescimento | inserção | inserida / massa da colônia |
+|---|---:|---:|---:|
+| liso (4 sementes) | +0.42 a +0.48 | +2.9 a +3.4 | **9-11%** |
+| R1 | +0.78 a +0.95 | +3.5 a +4.3 | **13-16%** |
+| R2 | +0.96 a +1.19 | +3.4 a +3.8 | **15-17%** |
+| R3 | +0.96 a +1.22 | +3.4 a +4.1 | **21-24%** |
+| R4 | +0.46 a +0.53 | +3.0 a +3.4 | **11-12%** |
+
+O número de partículas inseridas é parecido em todas as doses (1000-1460), mas a colônia rugosa é
+menor, então a fração inserida **cresce com a dose**, de 10% no liso para 22% no R3. Isso não
+cancela na razão pareada: quanto mais denso o meio, maior a parte do corpo que vem do dispositivo
+numérico. É mais um argumento para comparar só o que vem das células vivas (raio, expansão, motor
+nas 20 vivas mais externas), e não massa ou área da colônia.
 
 **A biomassa `ρ_b` não é uma quantidade conservada no modelo.** Ela:
 - cresce pela logística e pela colonização;
@@ -991,8 +1034,9 @@ contradição em escolha declarada.
 | 1.4 | difusão sem limite no `dt` | média | boa: picos raros, `dt` médio sempre abaixo | declarar |
 | 2.9 | ruído sin(8θ) congelado | média | boa (#107) | declarar no método |
 | 7.1 | código × documentação | média | feito (tabela do §7) | renomear `OxigenConsumption` |
-| 1.6b | momento não conservado | média | boa para as forças externas; viscosidade só aproximada | viscosidade simétrica (Morris 1997) + diagnóstico do balanço interno |
-| 4.2 | massa criada por inserção | média | boa se reportada | colunas `m_crescimento` e `m_inserida` no log; inserção conservativa opcional |
+| 1.6b | momento não conservado | média | boa: viscosidade fora de ação e reação em 0.2-1.7% | viscosidade simétrica (opcional) |
+| 4.2 | massa criada por inserção | média | medida: 10% da colônia no liso, 22% no R3 (cresce com a dose) | comparar só grandezas das vivas; inserção conservativa opcional |
+| 2.7 | flagelo com direção aleatória | média→alta | medido: 6-21% das flageladas, mais nos rugosos | escalar a força pelo gradiente abaixo de `g_min` + par de teste |
 | 8 | metodologia × código (sinal do flagelo, arrasto ausente, osmótica inexistente) | alta | — | reescrever as equações do capítulo (8.6) |
 | demais | | média/baixa | documentadas | declarar |
 

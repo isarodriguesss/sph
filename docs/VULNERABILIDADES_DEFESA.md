@@ -970,9 +970,45 @@ mesma espécie e cepa, e com o mesmo tipo de condição de contorno do modelo:
 que é a escala do braço. A diferença a declarar: lá a colônia **desvia antes** do contato
 (sensoriamento a distância, atribuído a um sinal químico refletido pela parede); no nosso modelo, a
 §24 mede as pontas **parando** no contato. O represamento de `c_s` em volta do pilar (§25) é o
-análogo do sinal refletido, mas o desvio prévio não foi medido no modelo. Isso é uma comparação
-direta possível com a série atual: medir se os líderes mudam de direção antes de chegar a 1 dx do
-pilar.
+análogo do sinal refletido.
+
+**Desvio antes do contato, MEDIDO (2026-12-17, `tools/desvio_pilar.py`).** População: as 20 vivas
+mais externas de cada quadro, seguidas por índice até o quadro seguinte (Δt ≈ 2-4). Para cada
+uma, o pilar mais próximo à frente (centro a menos de 60° da radial), só quando ele é também o
+pilar mais próximo em qualquer direção (no arranjo denso um pilar lateral inverte o sinal). Desvio
+= ângulo do deslocamento com a radial, positivo para longe do pilar. Controle: o liso da mesma
+semente com os pilares do rugoso como pilares virtuais. Quatro sementes, série com arrasto
+explícito (a `_v2` está rodando).
+
+| distância à superfície | R1 rugoso | R1 liso (virtual) | R2 rugoso | R3 rugoso | direção de −∇c_s, R1 (seno, + = para longe) |
+|---|---:|---:|---:|---:|---:|
+| 0-2 dx | +46° ± 5 | +1° ± 1 | +29° ± 7 | +48° ± 3 | +0.71 |
+| 2-3.84 dx (pilar no kernel) | +27° ± 3 | +1° ± 1 | +25° ± 3 | +21° ± 3 | +0.30 |
+| 3.84-6 dx (fora do kernel) | **+12° ± 2** | 0° ± 1 | +5° ± 3 | (n = 9) | +0.08 |
+| 6-10 dx | +2.9° ± 1.0 | −0.5° ± 1.1 | (n = 2) | — | +0.005 |
+
+(n por faixa no R1: 41, 52, 77, 164. O liso fica dentro de ±2° em todas as faixas e doses; no R2 e
+no R3 o vão entre pilares é curto demais para ter amostras isoladas além de 6 dx.)
+
+**Leitura:**
+1. **As pontas desviam antes do contato.** O desvio começa fora do alcance do kernel do pilar
+   (2h = 3.84 dx): +12° entre 3.84 e 6 dx no R1, e um resto de +3° entre 6 e 10 dx. Em milímetros,
+   a detecção vai a ~2.4-3.6 mm (até 6 dx) com cauda fraca até 4-6 mm (10 dx). **Kotian et al.
+   medem até 5 mm.** Mesma ordem, alcance um pouco menor no modelo.
+2. **O canal é químico.** A força de contato (`ax_rep`) é zero nas amostras (alcance de ~1 dx); a
+   direção de −∇c_s, que é a do flagelo e a da Marangoni, gira para longe do pilar nas mesmas
+   faixas em que o deslocamento gira (seno +0.30 a 2-3.84 dx, +0.08 a 3.84-6 dx), e no liso com
+   pilares virtuais fica em zero. Causa: o pilar é impermeável a `c_s` (item 5.3) e o surfactante
+   se acumula junto à parede (represamento, §25), então o gradiente aponta para longe da parede. É o mesmo
+   mecanismo do modelo de Kotian et al. (2020): obstáculo sem fluxo deformando o campo de
+   surfactante.
+3. **O que a medida não separa:** dentro de 2h, pressão e viscosidade do próprio pilar também
+   entram (as acelerações por termo não são gravadas nos quadros); fora de 2h o pilar só age pelo
+   campo e pela vizinhança. O alcance além de 2h é em parte numérico: a líder a 3.84-6 dx lê, pelo
+   kernel, o `c_s` de vizinhas encostadas no pilar. Não é uma escala física independente.
+4. **Desvio e parada coexistem.** O desvio prévio não impede a parada medida na §24: a 0-2 dx a
+   ponta gira ~45° e, nos intervalos em que o contato persiste, para. Na tese: "as pontas desviam
+   antes do contato, como em Kotian et al., e as que não conseguem contornar param".
 
 ### 5.3 Contorno do pilar construído — **Média**
 
@@ -1238,7 +1274,7 @@ contradição em escolha declarada.
 | 3.1 | colônia construída, não crescida | alta | média | figura OSM0 × baseline e frase de método |
 | 4.1 | largura do braço é parâmetro | alta | média | separar o que é física do que é reconstrução |
 | 5.5 | aleatório com 1 realização | alta | fraca | mais realizações ou tirar da defesa |
-| 5.2 | escala do pilar | alta | boa: pilar 4-6 mm, mesma escala dos obstáculos de PDMS de Kotian et al. (PA14) | medir desvio antes do contato, para comparar com Kotian |
+| 5.2 | escala do pilar | alta | boa: pilar 4-6 mm, escala dos obstáculos de Kotian et al.; desvio antes do contato medido (+12° fora do kernel, detecção ~2.4-6 mm contra 5 mm), por −∇c_s | refazer na série `_v2` |
 | 2.1 | escala física | alta | boa: tabela dx ↔ mm, t ↔ h e parâmetros convertidos; braços e halo na ordem certa; difusividades 6-23× acima das moleculares; crescimento lento demais | declarar como efetivas; ver 3.1 |
 | 2.2 | Marangoni × osmótico | alta | boa (#85) | frase pronta ligando a §24 |
 | 2.3 / 2.4 | teto de `cs`; sem seleção de escala | alta | boa (#106-G) | usar a formulação já redigida |

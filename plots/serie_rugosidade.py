@@ -418,28 +418,51 @@ def salva(fig, out, nome):
 # --------------------------------------------------------------------------- figuras
 
 
-def fig_crescimento(DS, cores, out):
+def media_sementes(sem, j, k, tg=None):
+    """Serie `k` da rodada j em cada semente, interpolada numa grade comum de t: (t, media, desvio)."""
+    if tg is None:
+        t1 = min(serie(D[j], k)[0][-1] for D in sem)
+        tg = np.arange(0.0, t1 + 1e-9, 0.5)
+    Y = np.array([np.interp(tg, *serie(D[j], k)) for D in sem])
+    return tg, Y.mean(0), (Y.std(0, ddof=1) if len(sem) > 1 else np.zeros(len(tg)))
+
+
+def sd(Y):
+    """Desvio entre sementes (zero com uma so)."""
+    return Y.std(0, ddof=1) if len(Y) > 1 else np.zeros(Y.shape[1])
+
+
+def faixa(a, x, m, e, st, label=None):
+    a.plot(x, m, color=st["color"], ls=st["ls"], lw=1.4, label=label)
+    a.fill_between(x, m - e, m + e, color=st["color"], alpha=0.2, lw=0)
+
+
+def fig_crescimento(DS, cores, out, extras=()):
+    sem = [DS] + list(extras)
     fig, ax = plt.subplots(1, 2, figsize=(7.2, 3.1), constrained_layout=True)
     a = ax[0]
-    for D in DS:
-        t, v = serie(D, "area")
-        a.plot(t, v, **estilo(D, cores), ms=2.5, label=D["nome"])
+    for j, D in enumerate(DS):
+        t, m, e = media_sementes(sem, j, "area")
+        faixa(a, t, m, e, estilo(D, cores), D["nome"])
     a.set_xlabel(r"$t$")
     a.set_ylabel("área da colônia")
     a.set_title("(a) área contra o tempo", loc="left")
     a.legend()
 
     a = ax[1]
-    for D in DS:
-        _, rg = serie(D, "rg")
-        _, ar = serie(D, "area")
-        a.loglog(rg, ar, **estilo(D, cores), ms=2.5, label=D["nome"])
+    for j, D in enumerate(DS):
+        t, rg, _ = media_sementes(sem, j, "rg")
+        _, ar, e = media_sementes(sem, j, "area", t)
+        ok = t > 0
+        a.loglog(rg[ok], ar[ok], color=estilo(D, cores)["color"], lw=1.4, label=D["nome"])
+        a.fill_between(rg[ok], (ar - e)[ok], (ar + e)[ok], color=estilo(D, cores)["color"], alpha=0.2, lw=0)
     x = np.array([0.4, 3.0])
     a.loglog(x, 2.0 * x**2, ":", color="0.5", lw=0.8)
     a.text(1.9, 2.0 * 1.9**2 * 0.55, r"$\propto R_g^2$" + "\n(disco cheio)", color="0.4", fontsize=7, va="top")
     a.set_xlabel(r"raio de giro $R_g$")
     a.set_ylabel("área da colônia")
     a.set_title("(b) área contra o tamanho", loc="left")
+    fig.suptitle(f"média de {len(sem)} sementes; faixa = ±1σ entre sementes", fontsize=7.5)
     salva(fig, out, "fig_serie_crescimento")
 
 
@@ -532,16 +555,17 @@ def fig_dose_uma_semente(DS, cores, rui, out):
     salva(fig, out, "fig_serie_dose")
 
 
-def fig_lideres(DS, cores, out):
+def fig_lideres(DS, cores, out, extras=()):
+    sem = [DS] + list(extras)
     fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.8), constrained_layout=True)
-    for D in DS:
+    for j, D in enumerate(DS):
         st = estilo(D, cores)
-        t, v = serie(D, "n_lid_ativo")
-        ax[0].plot(t[t > 0], v[t > 0], **st, ms=2.5, label=D["nome"])  # em t=0 u=0
-        t, v = serie(D, "n_lid")
-        ax[0].plot(t, v, color=st["color"], ls=":", lw=0.9, alpha=0.6)
-        t, v = serie(D, "mar_frente")
-        ax[1].plot(t[t > 0], v[t > 0], **st, ms=2.5, label=D["nome"])
+        t, m, e = media_sementes(sem, j, "n_lid_ativo")
+        faixa(ax[0], t[t > 0], m[t > 0], e[t > 0], st, D["nome"])  # em t=0 u=0
+        t, m, _ = media_sementes(sem, j, "n_lid")
+        ax[0].plot(t, m, color=st["color"], ls=":", lw=0.9, alpha=0.6)
+        t, m, e = media_sementes(sem, j, "mar_frente")
+        faixa(ax[1], t[t > 0], m[t > 0], e[t > 0], st, D["nome"])
     ax[0].plot([], [], ":", color="0.4", lw=0.9, label="todas as vivas na frente")
     ax[0].set_title(r"(a) líderes que avançam ($r \geq 0.7R_{99}$, $u_r \geq 0.02$)", loc="left", fontsize=8)
     ax[1].set_title(rf"(b) motor na frente ({N_FRENTE} vivas mais externas)", loc="left", fontsize=8)
@@ -549,6 +573,7 @@ def fig_lideres(DS, cores, out):
         a.set_xlabel(r"$t$")
     ax[1].set_ylabel(r"$|a_{\rm mar}|$ mediano")
     ax[0].legend(loc="upper right")
+    fig.suptitle(f"média de {len(sem)} sementes; faixa = ±1σ entre sementes", fontsize=7.5)
     salva(fig, out, "fig_serie_lideres")
 
 
@@ -600,32 +625,37 @@ def em_volta(F, raio=1.4, nth=37):
     return np.degrees(th), 0.5 * (amostra(v) + amostra(-v))
 
 
-def fig_quimica(DS, cores, out):
-    """Surfactante em volta do pilar medio (mesmos pilares no liso)."""
-    liso, rug = DS[0], DS[1:]
+def fig_quimica(DS, cores, out, extras=()):
+    """Surfactante em volta do pilar medio (mesmos pilares no liso), media sobre as sementes."""
+    sem = [DS] + list(extras)
+    rug = DS[1:]
     linhas = [[f"a{i}", f"p{i}"] for i in range(len(rug))]
     fig, ax = plt.subplot_mosaic(
         linhas, figsize=(7.0, 2.9 * len(rug)), constrained_layout=True
     )
     g = np.linspace(-W_PM, W_PM, N_PM)
-    faixa = np.abs(g) <= 0.5
+    fx = np.abs(g) <= 0.5
     for i, D in enumerate(rug):
-        M, Ml, n = pares_pilar(D, liso)
-        if M is None:
+        par = [pares_pilar(S[i + 1], S[0]) for S in sem]
+        par = [x for x in par if x[0] is not None]
+        if not par:
             continue
+        n = sum(x[2] for x in par)
         c = cores[D["nome"]]
         a = ax[f"a{i}"]
-        th, vl = em_volta(Ml)
-        _, vr = em_volta(M)
-        a.plot(th, vl, color="k", lw=1.2, label="liso, mesmo círculo (sem pilar)")
-        a.plot(th, vr, color=c, lw=1.6, label=f"{D['nome']}, em volta do pilar")
+        VL = np.array([em_volta(x[1])[1] for x in par])
+        VR = np.array([em_volta(x[0])[1] for x in par])
+        th = em_volta(par[0][1])[0]
+        faixa(a, th, VL.mean(0), sd(VL), dict(color="k", ls="-"), "liso, mesmo círculo (sem pilar)")
+        faixa(a, th, VR.mean(0), sd(VR), dict(color=c, ls="-"), f"{D['nome']}, em volta do pilar")
         a.set_xlim(0, 180)
         a.set_xticks([0, 45, 90, 135, 180])
         a.set_xticklabels(["0°\nfrente\n(centro)", "45°", "90°\nlado", "135°", "180°\ntrás\n(fora)"],
                           fontsize=7)
         a.set_ylabel(r"$c_s$ / $c_s$ que chega do centro")
-        a.set_title(f"{D['nome']}: em volta do pilar ({n} pilares × quadros)", loc="left", fontsize=8)
-        a.legend(fontsize=6.5)
+        a.set_title(f"{D['nome']}: em volta do pilar ({n} pilares × quadros, {len(par)} sementes)",
+                    loc="left", fontsize=8)
+        a.legend(fontsize=6.5, loc="upper right")
         ins = a.inset_axes([0.04, 0.06, 0.22, 0.32])
         ins.add_patch(plt.Circle((0, 0), 1.0, color="#5c5c5c", lw=0))
         ins.add_patch(plt.Circle((0, 0), 1.4, fill=False, ls="--", lw=0.8, color=c))
@@ -642,8 +672,10 @@ def fig_quimica(DS, cores, out):
         a = ax[f"p{i}"]
         a.axvspan(-1, 1, color="#5c5c5c", alpha=0.35, lw=0, label=f"pilar (só no {D['nome']})")
         with np.errstate(invalid="ignore"):
-            a.plot(g, np.nanmean(Ml[faixa], 0), color="k", lw=1.2, label="liso, mesmo lugar")
-            a.plot(g, np.nanmean(M[faixa], 0), color=c, lw=1.6, label=D["nome"])
+            CL = np.array([np.nanmean(x[1][fx], 0) for x in par])
+            CR = np.array([np.nanmean(x[0][fx], 0) for x in par])
+            faixa(a, g, CL.mean(0), sd(CL), dict(color="k", ls="-"), "liso, mesmo lugar")
+            faixa(a, g, CR.mean(0), sd(CR), dict(color=c, ls="-"), D["nome"])
         a.set_xlim(-W_PM, W_PM)
         a.set_xlabel("← centro      raios do pilar      fora →", fontsize=7.5)
         a.set_ylabel(r"$c_s$ / $c_s$ que chega do centro")
@@ -712,7 +744,7 @@ def fig_painel(DS, out, t_alvo=50.0, L=5.0, n=500, nome="fig_serie_painel"):
         a.set_yticks([])
     cb = fig.colorbar(sc, ax=ax, shrink=0.8, pad=0.01)
     cb.set_label(r"$\rho_b$ da partícula")
-    fig.suptitle(f"t = {t:.0f}; fundo: nutriente $c_n$ (verde = intacto)", fontsize=8)
+    fig.suptitle(f"t = {t:.0f}; semente 1 (SEED = 20260806); fundo: nutriente $c_n$ (verde = intacto)", fontsize=8)
     salva(fig, out, nome)
 
 
@@ -761,10 +793,10 @@ def main():
     }
 
     os.makedirs(a.out, exist_ok=True)
-    fig_crescimento(DS, cores, a.out)
+    fig_crescimento(DS, cores, a.out, extras)
     fig_dose(DS, cores, rui, a.out, extras)
-    fig_lideres(DS, cores, a.out)
-    fig_quimica(DS, cores, a.out)
+    fig_lideres(DS, cores, a.out, extras)
+    fig_quimica(DS, cores, a.out, extras)
     fig_painel(DS, a.out)
 
 

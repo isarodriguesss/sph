@@ -2090,5 +2090,6 @@ sementes):
    entre sementes. É o pilar impermeável segurando o surfactante, e é ele que alimenta o recrutamento
    extra via gate absoluto da colonização (§21.10).
 
-A figura oficial `plots/serie/fig_serie_quimica.png` continua com a semente 1; a média de 4 sementes
-foi feita por script avulso.
+A figura oficial `plots/serie/fig_serie_quimica.png` passou a mostrar esta média (faixa = ±1σ entre
+sementes), assim como `fig_serie_crescimento` e `fig_serie_lideres`; `fig_serie_painel` continua sendo
+uma realização (semente 1, indicada no título) e `fig_serie_dose` já usava as 4.

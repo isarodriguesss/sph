@@ -433,8 +433,8 @@ def sd(Y):
 
 
 def faixa(a, x, m, e, st, label=None):
+    """Linha da media das sementes (o desvio `e` nao e desenhado, por escolha da usuaria)."""
     a.plot(x, m, color=st["color"], ls=st["ls"], lw=1.4, label=label)
-    a.fill_between(x, m - e, m + e, color=st["color"], alpha=0.2, lw=0)
 
 
 def fig_crescimento(DS, cores, out, extras=()):
@@ -452,17 +452,16 @@ def fig_crescimento(DS, cores, out, extras=()):
     a = ax[1]
     for j, D in enumerate(DS):
         t, rg, _ = media_sementes(sem, j, "rg")
-        _, ar, e = media_sementes(sem, j, "area", t)
+        _, ar, _ = media_sementes(sem, j, "area", t)
         ok = t > 0
         a.loglog(rg[ok], ar[ok], color=estilo(D, cores)["color"], lw=1.4, label=D["nome"])
-        a.fill_between(rg[ok], (ar - e)[ok], (ar + e)[ok], color=estilo(D, cores)["color"], alpha=0.2, lw=0)
     x = np.array([0.4, 3.0])
     a.loglog(x, 2.0 * x**2, ":", color="0.5", lw=0.8)
     a.text(1.9, 2.0 * 1.9**2 * 0.55, r"$\propto R_g^2$" + "\n(disco cheio)", color="0.4", fontsize=7, va="top")
     a.set_xlabel(r"raio de giro $R_g$")
     a.set_ylabel("área da colônia")
     a.set_title("(b) área contra o tamanho", loc="left")
-    fig.suptitle(f"média de {len(sem)} sementes; faixa = ±1σ entre sementes", fontsize=7.5)
+    fig.suptitle(f"média de {len(sem)} sementes", fontsize=7.5)
     salva(fig, out, "fig_serie_crescimento")
 
 
@@ -573,7 +572,7 @@ def fig_lideres(DS, cores, out, extras=()):
         a.set_xlabel(r"$t$")
     ax[1].set_ylabel(r"$|a_{\rm mar}|$ mediano")
     ax[0].legend(loc="upper right")
-    fig.suptitle(f"média de {len(sem)} sementes; faixa = ±1σ entre sementes", fontsize=7.5)
+    fig.suptitle(f"média de {len(sem)} sementes", fontsize=7.5)
     salva(fig, out, "fig_serie_lideres")
 
 

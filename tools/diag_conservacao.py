@@ -34,7 +34,7 @@ SERIE = [
     if "dragimp" not in r and "aleatorio" not in r
 )
 T_AMOSTRA = (20.0, 35.0, 50.0)
-G_REF = 0.5 / 1.03  # cs_max / L_D_ext: escala do gradiente de cs na frente
+G_REF = 0.5 / 2.07  # cs_max / L_D_ext, L_D_ext = sqrt(D_ext / (AGAR_CS_LAMBDA * lambda)) = 2.07 desde o P2R15
 
 
 def surf(a):

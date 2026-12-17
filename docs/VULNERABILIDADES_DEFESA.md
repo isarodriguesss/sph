@@ -192,6 +192,36 @@ junto com a correção da viscosidade artificial (1.3), que também já muda o b
 série uma vez com o esquema final (liso, R1, R2, R3 e R4, 4 sementes), antes da convergência em
 resolução (1.1) e das novas realizações do aleatório (5.5).
 
+**Série refeita com o esquema final (`_v2`, 2026-12-17).** Arrasto implícito e viscosidade corrigida
+(1.3), liso, R1, R2, R3 e R4, 4 sementes, mesmas janelas da §21.7. Razão rugoso/liso pareada por
+semente (média das 4; entre colchetes, menor e maior semente):
+
+| | raio antiga | raio `_v2` | expansão antiga | expansão `_v2` | motor antiga | motor `_v2` |
+|---|---:|---:|---:|---:|---:|---:|
+| R1 | 0.926 | **0.922** [0.906, 0.943] | 0.899 | **0.891** [0.873, 0.908] | 0.756 | 0.796 |
+| R2 | 0.879 | **0.869** [0.849, 0.888] | 0.813 | **0.801** [0.715, 0.861] | 0.620 | 0.593 |
+| R3 | 0.792 | **0.805** [0.789, 0.820] | 0.637 | **0.725** [0.655, 0.802] | 0.468 | 0.474 |
+| R4 (atrito) | 0.988 | **0.980** [0.959, 0.998] | 0.949 | **0.980** [0.921, 1.039] | 0.969 | 0.987 |
+
+`R99` do liso na janela: 3.39-3.41 (antiga) e 3.34-3.40 (`_v2`).
+
+- **Raio:** a dose continua monotônica e fora do ruído nas três doses (faixa ± 0.017 = ± 2σ/√4 entre
+  sementes na `_v2`; era ± 0.014). As mudanças vão de −0.010 a +0.013, dentro do previsto pelo teste
+  de 4 sementes acima.
+- **Expansão:** a faixa de ruído subiu de ± 0.020 para **± 0.058**, puxada pela dispersão do R3; as
+  três doses seguem fora dela (R1 −10.9%, R2 −19.9%, R3 −27.5%). R1 e R2 iguais à série antiga
+  dentro do ruído. O R3 perde **27%** da velocidade de expansão, não
+  36%. A dispersão entre sementes do R3 aumentou (0.655 a 0.802): é o número de maior incerteza da
+  série.
+- **Motor na frente:** dentro da variação entre sementes.
+- **Atrito (R4):** explica no máximo **10% da perda de raio** do R3 (0.020 de 0.195) e **7% da perda
+  de expansão** (0.020 de 0.275), contra 6% e 14% na série antiga. A expansão do R4 tem dispersão
+  alta (0.921 a 1.039, duas sementes acima de 1). A conclusão "frenagem por bloqueio, não por
+  atrito" se mantém.
+
+**Os números da tese passam a ser os da `_v2`.** Dose trocada na lição #111 do CLAUDE.md;
+`plots/serie_rugosidade.py` aponta para a `_v2` e as figuras de `plots/serie/` foram refeitas.
+
 Se mudar, é um achado que precisa ser corrigido antes da defesa. Ancoragem: estabilidade de
 termo rígido em integrador explícito (Liu §4.2; Violeau §5).
 
@@ -247,6 +277,9 @@ realização, e ela tende a cair perto da média: o arrasto implícito na mesma 
 sementes 3 e 4, onde o explícito já estava na média, mudou o raio em menos de 0.003. O +0.039 é
 compatível com regressão de uma realização extrema, não com efeito da viscosidade. A expansão,
 idêntica, aponta no mesmo sentido.
+
+**Na série completa:** a correção entrou junto com o arrasto implícito na série `_v2` (4 sementes,
+todas as doses). O resultado combinado está no item 1.2: dose mantida no raio.
 
 **Lição de método:** teste de uma semente só é interpretável se a semente escolhida não for um
 extremo da série. Aqui não foi conferido antes. A decisão vem da série refeita com o esquema final
@@ -368,6 +401,9 @@ momento exatamente entre pares."*
 3. **Partículas inseridas herdando a velocidade da mãe** em vez de `u = 0`: o momento entra junto
    com a massa nova. É opcional, porque a partícula do wake fica atrás de uma ponta em movimento
    e é freada pelo arrasto em `1/γ` (~0.02 unidades de tempo), menos que um passo de saída.
+
+**Na série `_v2`** (20 rodadas, t ≈ 20, 35 e 50): a força viscosa sem par de reação fica entre
+**0.03% e 1.2%** (série antiga: 0.2-1.7%); o controle simétrico continua em ~1e-17.
 
 ### 1.7 Pin cinemático `u = v = 0` — **Média**
 
@@ -638,6 +674,18 @@ definido em mais de 99% das amostras". A correção acima fica como melhoria opc
 17-20 no liso e no R1): as outras têm `ρ_b` fora de [0.2, 0.6] e são movidas só pela Marangoni.
 Combina com a §24 (pontas paradas no contato) e merece uma linha no capítulo de resultados.
 
+**Na série `_v2`** (liso, R1, R2, R3 e R4, 4 sementes, t ≈ 20, 35 e 50; 60 amostras), com a escala
+do gradiente corrigida para o alcance atual do surfactante (`L_D_ext` = 2.07 em vez de 1.03, o que
+dobra o limiar de "fraco"):
+- **Líderes:** com gradiente fraco, **0 em 57 das 60 amostras e 1 de 20 nas outras 3**.
+- **Flageladas no geral** depois de t ≈ 30: 2-12% fracas no liso, 2-11% no R1, 3-9% no R2, 9-12% no
+  R3.
+- **Perto dos pilares:** 0-13% fracas, contra 2-22% longe. O pilar continua não concentrando o
+  problema.
+- No R3 em t = 50, 7-9 das 20 líderes estão no gate do flagelo (R2: 9-12; liso e R4: 18-20).
+
+Conclusão inalterada.
+
 ### 2.8 Arrasto, viscosidade e decaimento sem fundamentação — **Média**
 
 **Arrasto.**
@@ -688,7 +736,7 @@ nenhum dos dois. O ágar é representado por partículas passivas, não por um g
 
 ## 3. Biologia
 
-### 3.1 A colônia quase não cresce: ela é construída — **Alta**
+### 3.1 A colônia quase não cresce: ela é construída — **Alta — EM CURSO** (figura a partir das rodadas sem deposição do 4.1)
 
 **Onde:** `r_growth = 0.02` com gate de nutriente e teto em `ρ_b < 0.8`.
 
@@ -788,7 +836,7 @@ diferenciação celular. É a mesma limitação declarada por [T15]. Basta citar
 
 ## 4. Dispositivos numéricos de construção do corpo
 
-### 4.1 A maior parte da colônia é filler, e a largura do braço é um parâmetro — **Alta**
+### 4.1 A maior parte da colônia é filler, e a largura do braço é um parâmetro — **Alta — EM CURSO** (rodadas sem deposição na fila)
 
 **Onde:**
 - wake (`_deposita_rastro`);
@@ -821,6 +869,27 @@ de 15 parâmetros, não pela física. É a crítica mais difícil depois de 3.1.
   reconstrução (largura, preenchimento).
 - Para a rugosidade: mostrar que a parada da ponta no contato (§24) é medida nas vivas e não
   depende do rastro.
+
+**Teste pré-registrado (escrito antes de rodar, 2026-12-17): rodadas sem deposição.** Esquema
+final (arrasto implícito e viscosidade corrigida), `use_wake = False` (desliga wake e rastro) e
+`use_insert = False`, t = 50. Liso `runs/swarm/P2R23_semdep[_s2]_wendland_v2` e R3
+`runs/rugosidade/R3a_semdep[_s2]_wendland_v2`, sementes 1 e 2. Sem deposição, só se movem as
+partículas que existiam no início: as vivas cavam os túneis no ágar (OSM0, #87-B), e o que sobra é
+o que a física faz sozinha. Referência: a razão R3/liso da `_v2` nas mesmas sementes.
+
+*Predição:*
+1. O R3 freia sem deposição: razão de `R99` R3/liso ≤ 0.95 nas duas sementes (com deposição, o
+   explícito deu 0.79 e o implícito 0.81).
+2. A parada no contato persiste: entre as 20 vivas mais externas, a fração que para a < 1 dx de um
+   pilar fica na faixa de 47-82% medida na §24, contra 6-13% das livres.
+3. O número de braços e a direção deles são próximos dos da rodada com deposição da mesma semente; a
+   largura e o preenchimento não (braços de uma ou duas células, baias e corpo vazios).
+
+*Refuta:* razão de `R99` dentro de ± 0.03 de 1 nas duas sementes. Nesse caso a frenagem depende do
+dispositivo de construção do corpo e a conclusão da série de rugosidade precisa ser revista.
+
+*Ressalva:* sem o filler, o `R99` passa a ser medido só nas vivas (`ρ_b ≥ 0.1`), que são poucas e
+espalhadas na frente. Reportar também o raio pelo percentil 90 e a contagem de vivas além de 0.85 R.
 
 ### 4.2 Conservação de massa — **Média**
 
@@ -856,6 +925,10 @@ menor, então a fração inserida **cresce com a dose**, de 10% no liso para 22%
 cancela na razão pareada: quanto mais denso o meio, maior a parte do corpo que vem do dispositivo
 numérico. É mais um argumento para comparar só o que vem das células vivas (raio, expansão, motor
 nas 20 vivas mais externas), e não massa ou área da colônia.
+
+**Na série `_v2`** (esquema final, mesmas 20 rodadas): liso **9-12%**, R1 12-15%, R2 13-19%, R3
+**20-24%**, R4 10-12%. Mesmos números da série antiga: a correção do arrasto e da viscosidade não
+muda o quanto o corpo vem do dispositivo.
 
 **A biomassa `ρ_b` não é uma quantidade conservada no modelo.** Ela:
 - cresce pela logística e pela colonização;
@@ -931,7 +1004,7 @@ reproduzir a referência?"
   halo.
 - Nenhum resultado de rugosidade é apresentado como correção de defeito do modelo liso (§1).
 
-### 5.2 Escala do pilar — **Alta — EM CURSO** (escala e desvio antes do contato medidos; refazer o desvio na `_v2`)
+### 5.2 Escala do pilar — **Alta — FECHADO** (escala e desvio antes do contato medidos, confirmados na `_v2`)
 
 **Onde:** o pilar tem 10 dx de diâmetro, aproximadamente a largura de um braço.
 `docs/REVISAO_RUGOSIDADE_SIMULACAO.md` §3 registra que, pela ancoragem de 2.1, isso daria pilares
@@ -1000,7 +1073,7 @@ no R3 o vão entre pilares é curto demais para ter amostras isoladas além de 6
 **Leitura:**
 1. **As pontas desviam antes do contato.** O desvio começa fora do alcance do kernel do pilar
    (2h = 3.84 dx): +12° entre 3.84 e 6 dx no R1, e um resto de +3° entre 6 e 10 dx. Em milímetros,
-   a detecção vai a ~2.4-3.6 mm (até 6 dx) com cauda fraca até 4-6 mm (10 dx). **Kotian et al.
+   a detecção vai a ~2.4-3.6 mm (até 6 dx) com cauda fraca até 4-6 mm (10 dx; não confirmada na `_v2`, abaixo). **Kotian et al.
    medem até 5 mm.** Mesma ordem, alcance um pouco menor no modelo.
 2. **O canal é químico.** A força de contato (`ax_rep`) é zero nas amostras (alcance de ~1 dx); a
    direção de −∇c_s, que é a do flagelo e a da Marangoni, gira para longe do pilar nas mesmas
@@ -1016,6 +1089,20 @@ no R3 o vão entre pilares é curto demais para ter amostras isoladas além de 6
 4. **Desvio e parada coexistem.** O desvio prévio não impede a parada medida na §24: a 0-2 dx a
    ponta gira ~45° e, nos intervalos em que o contato persiste, para. Na tese: "as pontas desviam
    antes do contato, como em Kotian et al., e as que não conseguem contornar param".
+
+**Na série `_v2`** (esquema final, 4 sementes):
+
+| distância à superfície | R1 rugoso | R1 liso (virtual) | R2 rugoso | R2 liso | R3 rugoso | direção de −∇c_s, R1 |
+|---|---:|---:|---:|---:|---:|---:|
+| 0-2 dx | +50° ± 5 | +3° ± 2 | +36° ± 5 | +1° ± 1 | +32° ± 5 | +0.71 |
+| 2-3.84 dx | +26° ± 3 | +1° ± 1 | +17° ± 2 | +5° ± 1 | +21° ± 3 | +0.37 |
+| 3.84-6 dx | **+14° ± 2** | +1° ± 1 | +2° ± 2 | −1° ± 1 | (n = 5) | +0.14 |
+| 6-10 dx | +1.7° ± 1.1 | +0.8° ± 1.0 | (n = 6) | — | — | −0.02 |
+
+O desvio fora do kernel se confirma no R1 (+14° a 3.84-6 dx) e segue a direção de −∇c_s (seno +0.14).
+**A cauda a 6-10 dx não se confirma** (+1.7° contra +0.8° do controle), então o alcance de detecção
+do modelo é **~6 dx, 2.4-3.6 mm**, contra 5 mm de Kotian et al. No R2 o desvio fora do kernel é
+pequeno (+2° ± 2), e no R3 não há amostras isoladas além de 3.84 dx.
 
 ### 5.3 Contorno do pilar construído — **Média**
 
@@ -1038,10 +1125,12 @@ de contorno impermeável, rígida e sem adesão, e deve ser declarada assim.
 concentrado na parede. A potência de contato entrou como atrito, e o controle existe só para o R3.
 
 **Por que:**
-- A expansão do R4 ficou na borda do critério de refutação (0.949 contra 0.95, "não confirmada").
-- O desvio entre sementes é alto (± 0.040).
+- Na série antiga, a expansão do R4 ficou na borda do critério de refutação (0.949 contra 0.95, "não
+  confirmada"). Na `_v2` ficou em 0.980.
+- O desvio entre sementes é alto (0.921 a 1.039 na `_v2`).
 
-**Resposta:** o atrito explica no máximo 6% (raio) e 14% (expansão) da perda do R3. É um teto para
+**Resposta:** o atrito explica no máximo 10% (raio) e 7% (expansão) da perda do R3 na série `_v2`
+(6% e 14% na série antiga; ver 1.2). Na `_v2` a expansão do R4 fica em 0.980 [0.921, 1.039]. É um teto para
 as outras doses, e ser generoso com o atrito só reforça a conclusão (§26 e a figura
 `fig_serie_atrito`).
 
@@ -1276,25 +1365,25 @@ contradição em escolha declarada.
 
 | # | ponto | gravidade | estado da resposta | ação |
 |---|---|---|---|---|
-| 1.2 | arrasto explícito com γ·dt > 1 | alta | **CORRIGIDO**: implícito adotado; 4 sementes: raio +0.014, expansão +0.062 | série `_v2` rodando; refazer as medidas nela |
+| 1.2 | arrasto explícito com γ·dt > 1 | alta | **CORRIGIDO**: série `_v2` refeita; dose mantida (raio 0.922 / 0.869 / 0.805), expansão do R3 0.725 em vez de 0.637; atrito ≤ 10%; 1.6b, 2.7, 4.2 e 5.2 refeitos na `_v2`; figuras refeitas | — |
 | 1.1 | sem convergência em resolução | alta | **EM CURSO**: predição pré-registrada; 4 rodadas a 1.5× na fila | rodar depois da `_v2` |
-| 3.1 | colônia construída, não crescida | alta | média | figura OSM0 × baseline e frase de método |
-| 4.1 | largura do braço é parâmetro | alta | média | separar o que é física do que é reconstrução |
+| 3.1 | colônia construída, não crescida | alta | **EM CURSO**: as rodadas sem deposição do 4.1 dão a figura | figura sem deposição × baseline e frase de método |
+| 4.1 | largura do braço é parâmetro | alta | **EM CURSO**: 4 rodadas sem deposição na fila, predição pré-registrada | separar o que é física do que é reconstrução |
 | 5.5 | aleatório com 1 realização | alta | fraca | mais realizações ou tirar da defesa |
-| 5.2 | escala do pilar | alta | **EM CURSO** — boa: pilar 4-6 mm, escala dos obstáculos de Kotian et al.; desvio antes do contato medido (+12° fora do kernel, detecção ~2.4-6 mm contra 5 mm), por −∇c_s | refazer na série `_v2` |
+| 5.2 | escala do pilar | alta | boa: pilar 4-6 mm, escala dos obstáculos de Kotian et al.; desvio antes do contato confirmado na `_v2` (+14° fora do kernel no R1, detecção ~2.4-3.6 mm contra 5 mm), por −∇c_s | declarar |
 | 2.1 | escala física | alta | boa: tabela dx ↔ mm, t ↔ h e parâmetros convertidos; braços e halo na ordem certa; difusividades 6-23× acima das moleculares; crescimento lento demais | declarar como efetivas; ver 3.1 |
 | 2.6 | gate da Marangoni documentado errado | média | **CORRIGIDO** (documentação) | — |
 | 2.2 | Marangoni × osmótico | alta | boa (#85) | frase pronta ligando a §24 |
 | 2.3 / 2.4 | teto de `cs`; sem seleção de escala | alta | boa (#106-G) | usar a formulação já redigida |
 | 3.5 | colonização sem base biológica | alta | boa (§21.11) | declarar a dependência da ordem R1 > R2 |
 | 5.1 | Pass L sem critério atingido | alta | boa | citar a decisão e o desenho pareado |
-| 1.3 | `cs` como velocidade do som | média | **CORRIGIDO** por renome; 1 semente inconclusiva (raio +0.039 numa semente extrema, expansão igual) | entra na série refeita |
+| 1.3 | `cs` como velocidade do som | média | **CORRIGIDO** por renome; entra na série `_v2` (ver 1.2) | — |
 | 1.4 | difusão sem limite no `dt` | média | **FECHADO** — picos raros, `dt` médio sempre abaixo | declarar |
 | 2.9 | ruído sin(8θ) congelado | média | boa (#107) | declarar no método |
 | 7.1 | código × documentação | média | **CORRIGIDO em parte**: tabela do §7 e gate da Marangoni (2.6) | renomear `OxigenConsumption` |
-| 1.6b | momento não conservado | média | boa: viscosidade fora de ação e reação em 0.2-1.7% | viscosidade simétrica (opcional) |
-| 4.2 | massa criada por inserção | média | medida: 10% da colônia no liso, 22% no R3 (cresce com a dose) | comparar só grandezas das vivas; inserção conservativa opcional |
-| 2.7 | flagelo com direção aleatória | baixa | **FECHADO** — medido: 6-21% das flageladas, mas 0 das 20 líderes em 31/36 amostras | declarar; correção opcional |
+| 1.6b | momento não conservado | média | boa: viscosidade fora de ação e reação em 0.03-1.2% (`_v2`) | viscosidade simétrica (opcional) |
+| 4.2 | massa criada por inserção | média | medida na `_v2`: 9-12% da colônia no liso, 20-24% no R3 (cresce com a dose) | comparar só grandezas das vivas; inserção conservativa opcional |
+| 2.7 | flagelo com direção aleatória | baixa | **FECHADO** — `_v2`: 2-12% das flageladas fracas, mas 0 das 20 líderes em 57/60 amostras | declarar; correção opcional |
 | 8 | metodologia × código (sinal do flagelo, arrasto ausente, osmótica inexistente) | alta | — | reescrever as equações do capítulo (8.6) |
 | demais | | média/baixa | documentadas | declarar |
 
@@ -1303,7 +1392,7 @@ contradição em escolha declarada.
 2. ~~Contar `γ_eff·dt > 1` e o `dt` acima do limite difusivo~~ (feito, 1.2 e 1.4).
 3. Alinhar as equações do capítulo de metodologia ao código (seção 8): só texto, sem rodar nada.
 4. ~~Corrigir a colisão `cs` na viscosidade artificial~~ (feito por renome; par da semente 1 medido).
-5. ~~Arrasto implícito: sementes 2-4~~ (feito; adotado no baseline). Série `_v2` com as duas
-   correções rodando; refazer nela 1.6b, 2.7, 4.2, 5.2 e a dose da lição #111.
+5. ~~Arrasto implícito: sementes 2-4~~ (feito; adotado no baseline). ~~Série `_v2`~~ (feita; dose,
+   R4, 1.6b, 2.7, 4.2 e 5.2 refeitos nela; figuras refeitas).
 6. Convergência em resolução num par liso + R3 (na fila, depois da `_v2`).
 7. Decidir o destino do arranjo aleatório.

@@ -638,7 +638,8 @@ conda install mpi4py -c conda-forge
 > **`runs/` E SO LOCAL (2026-12-15, decisao da usuaria):** o diretorio inteiro esta no `.gitignore`
 > e saiu do indice do git (os snapshots de `main.py`/`src/` de cada rodada continuam no disco, nao no
 > repositorio). As figuras de `plots/serie_rugosidade.py` sao gravadas em `plots/serie/`
-> e, desde 2026-12-16, mostram so a serie do baseline (liso, `R1a`, `R2a`, Wendland, §7).
+> e, desde 2026-12-16, mostram so a serie do baseline (liso, `R1a`, `R2a`, Wendland, §7). Desde 2026-12-17
+> leem a serie `_v2` (arrasto implicito + viscosidade corrigida).
 
 **Entry point:** [main.py](main.py) — parametros fisicos como globais (baseline P2), `SwarmApp(Application)` cria particulas, scheme e solver. O `post_step` faz tres coisas, nesta ordem: registra o `log.csv` a cada `print_freq` ([main.py:350](main.py#L350) `_registra`), insere filler no vacuo estrutural (`_insere_vacuo`, C3.4) e deposita o rastro do wake (`_deposita_rastro`).
 
@@ -2839,7 +2840,14 @@ historico completo esta no §9 e nas licoes.
     pilares (6 dx) e mais estreito que o braco (9-10.5 dx) e a colonia perde os dedos longos — vira
     frente lobulada que ocupa os canais, ainda expandindo a 0.64 do liso (nao e colonia presa).
 
-    **(B) Atrito explica no maximo um setimo.** O R4 e o liso com `gamma` x 1.0116, fator casado
+    **SERIE REFEITA COM O ESQUEMA FINAL (`_v2`, 2026-12-17; arrasto implicito + viscosidade
+corrigida, VULNERABILIDADES 1.2/1.3).** Razao pareada, 4 sementes: `R99` R1 0.922 / R2 0.869 / R3
+0.805; `dR/dt` R1 0.891 / R2 0.801 / R3 **0.725** (era 0.637); motor na frente R1 0.796 / R2 0.593 /
+R3 0.474. R4: `R99` 0.980, `dR/dt` 0.980 — atrito explica no maximo 10% da perda de raio e 7% da de
+expansao. Dose monotonica e fora do ruido nas tres doses (faixa +-0.017 no raio e +-0.058 na expansao, contra +-0.014 / +-0.020 antes). **Os numeros da tese sao estes**; a tabela
+abaixo e da serie antiga (arrasto explicito).
+
+**(B) Atrito explica no maximo um setimo.** O R4 e o liso com `gamma` x 1.0116, fator casado
     offline a potencia que os pilares tiram da colonia no R3 (contato 0.1-0.25% + parede viscosa
     ~1% do arrasto). R4/liso: `R99` 0.988 (6% da perda do R3), `dR/dt` 0.949 +- 0.040 (14%; na borda
     da refutacao pre-registrada, registrado como nao confirmado). A frenagem e geometrica.

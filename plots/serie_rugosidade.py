@@ -83,14 +83,15 @@ JANELA_MOTOR = (30.0, 50.0)
 UR_ATIVO = 0.02  # lider que avanca; recruta recem-convertida anda 0.003-0.01
 CACHE = os.path.join(AQUI, "_cache_serie")
 
+# SERIE _v2 (2026-12-17): arrasto implicito + viscosidade corrigida (VULNERABILIDADES 1.2/1.3).
 # BASELINE da serie (2026-12-16, decisao da usuaria): kernel Wendland C2, rede sem deslocamento e
 # so os pilares que tocam o inoculo removidos (PILAR_LIVRA_INOCULO; R1 = so o central, identico
 # a exclusao de 1.2; R2 = so o central, anel de 6 a 1.08 mantido; R3 = so o central, 262 pilares)
 SERIE = [
-    ("liso", "runs/swarm/P2R23_bolsao_wendland"),
-    ("R1", "runs/rugosidade/R1a_bolsao_wendland"),
-    ("R2", "runs/rugosidade/R2a_bolsao_wendland"),
-    ("R3", "runs/rugosidade/R3a_bolsao_wendland"),
+    ("liso", "runs/swarm/P2R23_bolsao_wendland_v2"),
+    ("R1", "runs/rugosidade/R1a_bolsao_wendland_v2"),
+    ("R2", "runs/rugosidade/R2a_bolsao_wendland_v2"),
+    ("R3", "runs/rugosidade/R3a_bolsao_wendland_v2"),
 ]
 # sementes adicionais (SEED = 20260807, 08, 09), mesma ordem e nomes da SERIE: com elas a
 # fig_serie_dose plota a razao PAREADA pela semente, media sobre as sementes completas
@@ -98,7 +99,7 @@ SERIES_EXTRA = [
     [(n, r.replace("_wendland", f"_s{k}_wendland")) for n, r in SERIE] for k in (2, 3, 4)
 ]
 # controle de atrito (§23): liso com gamma x 1.0116, sem pilares, mesmas 4 sementes da SERIE
-R4 = [f"runs/rugosidade/R4_bolsao{k}_wendland" for k in ("", "_s2", "_s3", "_s4")]
+R4 = [f"runs/rugosidade/R4_bolsao{k}_wendland_v2" for k in ("", "_s2", "_s3", "_s4")]
 RUIDO = ("runs/swarm/P2_fillerdonor", "runs/swarm/P2_t100")
 
 plt.rcParams.update(

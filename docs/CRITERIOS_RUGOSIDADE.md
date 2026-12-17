@@ -2069,3 +2069,26 @@ reproduz a definição antiga bit a bit.
 
 Junto com o R4 (§23.6), fecha o mecanismo da frenagem: os pilares atrapalham por bloqueio — o contato
 direto para a ponta, e a dose aumenta quantas pontas tocam.
+
+## 25. QUÍMICA EM VOLTA DO PILAR com 4 sementes (2026-12-16, pós-processamento)
+
+Fecha a ressalva 2 da §21.9. Mesma medida da `fig_serie_quimica` (pilar médio, `c_s` normalizado pelo
+que chega do lado do centro, mesmos pilares no liso da mesma semente), agora com as 4 sementes do
+baseline. Valores no círculo de 1.4 raios em volta do pilar, rugoso / liso (média ± desvio entre
+sementes):
+
+| | frente (0°) | lado (90°) | trás (180°) | excesso atrás, por semente |
+|---|---|---|---|---|
+| R1 | 0.93 / 0.86 | 0.79 / 0.64 | 0.55 ± 0.04 / 0.48 | **+0.07 ± 0.03** (+0.05 +0.08 +0.11 +0.04) |
+| R2 | 0.95 / 0.70 | 0.74 / 0.51 | 0.53 ± 0.04 / 0.39 | **+0.14 ± 0.03** (+0.12 +0.13 +0.18 +0.11) |
+| R3 | 1.00 / 0.87 | 0.92 / 0.64 | 0.79 ± 0.03 / 0.48 | **+0.31 ± 0.02** (+0.34 +0.32 +0.31 +0.29) |
+
+1. **Não há sombra de `c_s` atrás do pilar em nenhuma dose e em nenhuma semente:** o rugoso fica acima
+   do liso em toda a volta do pilar. A sombra vista antes só no R1 centrado com Wendland (§21.9,
+   ressalva 2) era do arranjo ou de uma semente.
+2. **O represamento cresce monotonicamente com a dose** (+0.07, +0.14, +0.31), com dispersão pequena
+   entre sementes. É o pilar impermeável segurando o surfactante, e é ele que alimenta o recrutamento
+   extra via gate absoluto da colonização (§21.10).
+
+A figura oficial `plots/serie/fig_serie_quimica.png` continua com a semente 1; a média de 4 sementes
+foi feita por script avulso.

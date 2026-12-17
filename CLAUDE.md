@@ -2837,7 +2837,8 @@ Calibracao pos-Passes A-I.7. **MARCO I.7:** Transicao blob→dendritico confirma
        de um erro padrao e a dispersao entre sementes sobe 3-10x. A dose monotonica e resultado do
        modelo COM o termo.
     2. **O recrutamento induzido pelo pilar e estrutural ao gate absoluto da colonizacao** (§21.10):
-       o pilar represa `c_s` (excesso atras dele +0.05, +0.13, +0.34 nas tres doses) e o limiar fixo
+       o pilar represa `c_s` (excesso atras dele +0.07, +0.14, +0.31 nas tres doses, 4 sementes, §25;
+       nenhuma sombra em nenhuma dose) e o limiar fixo
        `COL_CS_MIN` faz as rugosas recrutarem 1.4-10x o liso (2-10% de escuras no painel). Nenhum
        limiar nem o gate por suporte de colonia removeram o vies sem mudar o liso. Declarar como
        fechamento numerico.
@@ -6198,8 +6199,9 @@ Fechamento da linha do "vacuo dos dendritos". Confirmou-se que o problema era **
 > com 4 sementes por dose: a rugosidade freia a colonia de forma monotonica com a dose (`R99`/liso
 > 0.926, 0.879, 0.792; `dR/dt`/liso 0.899, 0.813, 0.637), por bloqueio e nao por atrito (o R4 casado
 > explica no maximo 14% da perda), e o mecanismo e a parada das pontas no contato direto. Proximo
-> passo: texto e figuras do capitulo (`plots/serie/`). Pendencias que nao mudam a conclusao: quimica
-> com 4 sementes, mais sementes para o R4.
+> passo: texto e figuras do capitulo (`plots/serie/`). Pendencias que nao mudam a conclusao: mais
+> sementes para o R4 e o desvio lateral nos contatos com 4 sementes (a quimica com 4 sementes
+> foi feita, §25 dos criterios).
 
 
 > ⚠️ **PRE-REQUISITO ATUALIZADO (2026-05-01):** Pass L agora requer **Pass M (substrato consumivel) implementado e validado primeiro**. So apos a simulacao reproduzir a morfologia de [reference.jpg](reference.jpg) com **dendritos finos AR≥1:5 + agar limpo entre eles** (Pass M criterio), iniciar Pass L. Ver §1 Objetivo 1, §2.2 e §10 Proibicoes.

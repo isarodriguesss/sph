@@ -15,7 +15,7 @@ Estado (marcado no título de cada item e na coluna "estado" da seção 9):
 - **CORRIGIDO:** a causa foi removida do código ou da documentação.
 - **FECHADO:** medido e de baixo impacto; fica só a declaração na tese.
 - **EM CURSO:** a correção existe e falta a medida ou a rodada que a confirma.
-- sem marca: aberto.
+- **ABERTO** (ou sem marca): sem resposta suficiente; o **ABERTO** explícito marca um teste que falhou.
 
 Gravidade:
 - **Alta:** pode comprometer uma conclusão se não houver resposta preparada.
@@ -28,7 +28,7 @@ A seção 8 compara o capítulo de metodologia da tese com o código. A seção 
 
 ## 1. Numérica SPH
 
-### 1.1 Não há estudo de convergência em resolução — **Alta — EM CURSO** (4 rodadas a 1.5× na fila, depois da `_v2`)
+### 1.1 Não há estudo de convergência em resolução — **Alta — ABERTO** (teste a 1.5× refutado; com `μ ∝ h²` o liso converge e o R3 converge numa semente e trava no primeiro anel na outra)
 
 **Onde:** `main.py`, `x_dim = y_dim = 261` em `[-7, 7]²`, `dx = 0.0538`, `H_FACTOR = 1.92`. Todas as
 rodadas da tese usam esta resolução.
@@ -82,6 +82,132 @@ pode mudar a forma dos braços sem mudar o raio.
 
 *Refuta:* razão do raio fora de ± 0.05 da média `_v2` nas duas sementes. Nesse caso, a frenagem
 depende da resolução, e a conclusão quantitativa da série precisa de ressalva.
+
+**Resultado (2026-12-17): REFUTADO.** Mesmas sementes da `_v2`, liso e R3 a 1.5× (`dx` = 14/390).
+
+| | `_v2` s1 | `_v2` s2 | 1.5× s1 | 1.5× s2 | tolerância |
+|---|---:|---:|---:|---:|---|
+| `R99` do liso (janela) | 3.340 | 3.370 | **2.797** | **2.804** | ± 5% (−16% medido) |
+| `dR/dt` do liso | 0.0761 | 0.0748 | 0.0633 | 0.0698 | — |
+| razão de raio R3/liso | 0.795 | 0.820 | **0.717** | **0.688** | ± 0.05 da média `_v2` 0.805 |
+| razão de expansão R3/liso | 0.661 | 0.783 | 0.743 | 0.685 | ± 0.08 da média `_v2` 0.725 — passa |
+| razão do motor na frente | 0.502 | 0.468 | 0.513 | 0.629 | — |
+
+`R99(t)` nos instantes t = 5, 10, 15, 20, 30, 40, 48:
+
+| | s1 | s2 |
+|---|---|---|
+| liso `_v2` | 0.79 1.06 1.38 1.72 2.54 3.20 3.92 | 0.81 1.07 1.33 1.67 2.50 3.27 3.83 |
+| liso 1.5× | 0.70 0.99 1.21 1.44 2.09 2.71 3.20 | 0.66 0.85 1.12 1.39 2.00 2.69 3.27 |
+| R3 `_v2` | 0.78 1.06 1.28 1.52 2.03 2.62 2.88 | 0.77 1.05 1.25 1.52 2.08 2.70 3.05 |
+| R3 1.5× | 0.81 1.02 **1.01 1.05** 1.45 1.94 2.26 | 0.68 0.99 **0.98 1.00** 1.36 1.87 2.23 |
+
+**Duas não-convergências distintas:**
+1. **O liso expande mais devagar a 1.5× desde o início** (já 10-20% menor em t = 5): o raio
+   absoluto não está convergido. A razão pareada cancelaria isso se o efeito fosse o mesmo nas
+   duas geometrias, mas não é (item 2).
+2. **O R3 a 1.5× fica parado no primeiro anel de pilares** (R ≈ 1.0) de t ≈ 10 a t ≈ 20, nas duas
+   sementes; na `_v2` ele passa direto (1.05 → 1.52). Depois volta a expandir, e por isso a razão
+   de expansão na janela [25, 48] passa no critério. O tratamento da parede do pilar (anel de
+   contorno, força de contato, guarda de baia, rastro perto do pilar) não está convergido.
+
+**Consequência:** a **direção** da dose sobrevive (a 1.5× o R3 freia mais, não menos), mas o
+**valor** da razão de raio depende da resolução (0.81 → 0.70). Os números da tese têm de ser
+apresentados como da resolução de referência, com esta dependência declarada, ou o item 2 tem de
+ser diagnosticado e corrigido.
+
+**Diagnóstico (2026-12-17, pós-processamento das rodadas a 1.5×; scripts no scratchpad da sessão):**
+
+1. **Causa principal: a viscosidade SPH freia a líder em proporção a 1/h².** A líder é uma única
+   partícula correndo à frente de vizinhas lentas (lição #98). O `ViscousForce` calcula
+   `2 μ Σ V_j (x_ij·∇W)/(r² + 0.01h²) · v_ij`: com a diferença de velocidade concentrada numa
+   distância de uma partícula, o freio cresce como 1/h². Medido nas 20 vivas mais externas do liso,
+   razão entre a força viscosa radial e o arrasto:
+
+   | | t ≈ 9-28 |
+   |---|---:|
+   | `_v2` | 0.10-0.11 |
+   | 1.5× | **0.21-0.22** (a partir de t ≈ 11) |
+
+   Fator ~2, perto do 1.5² = 2.25 esperado. Com o motor fixo, isso tira ~12% da velocidade da líder
+   (medido: `u_r` mediano 0.048-0.052 a 1.5× contra 0.059-0.066 no `_v2` entre t = 15 e 22).
+   **Não é convergência que falta: é uma feição de uma partícula, que não pode convergir.** A
+   largura da líder é sempre `dx`, então o freio viscoso sobre ela muda com `dx`.
+2. **Agravante no início: a largada das líderes atrasa.** Em t = 0 as duas resoluções têm a borda
+   do inóculo parecida (14-18% das vivas abaixo do gate do flagelo, `ρ_b < 0.2`). Na `_v2`, em t = 5
+   as 20 mais externas já são células do inóculo dentro do gate (`ρ_b` 0.35, gate médio 0.71). A
+   1.5×, até t ≈ 12 a frente é ocupada por células de `ρ_b` 0.12-0.17 (recrutas e a borda do
+   inóculo) com gate médio 0.02-0.36: sem flagelo, elas não andam, e as flageladas atrás não passam.
+   Causa provável: há 1.5× mais camadas de partículas por unidade de comprimento para atravessar,
+   e o freio do item 1 também age sobre elas.
+3. **A trava do R3 no primeiro anel é consequência dos dois.** A 1.5× a colônia chega ao primeiro
+   anel de pilares (centros a 0.86) ainda compacta, com a borda viva contínua e sem líderes soltas
+   (quadros t = 9.7-16.4); ali fica presa até as líderes largarem (t ≈ 19). Na `_v2` as líderes já
+   estão soltas quando chegam ao anel e passam pelos vãos.
+
+**O que isso muda para a tese:** a resolução de referência fixa o freio viscoso das líderes em ~10%
+do arrasto. Em resolução maior o freio sobe e as líderes ficam mais lentas, e o R3 perde mais. A
+direção da dose não muda. Três caminhos:
+- **(a) declarar:** os números são da resolução de referência; a líder é um objeto de uma partícula
+  e o freio viscoso sobre ela depende de `dx`;
+- **(b) corrigir o modelo:** tratar a viscosidade como numérica, escalando `μ` com `h²` (mantém o
+  freio da líder fixo em qualquer resolução), e repetir o teste a 1.5×;
+- **(c) corrigir a estrutura:** pontas com várias partículas (mudança de esquema, fora de alcance
+  antes da defesa).
+
+**Decisão (2026-12-17):** a tese adota (a). (b) roda como **teste de diagnóstico de atribuição**,
+não como mudança de modelo: escalar `μ` com `h²` não altera nada na resolução de referência, e
+`μ ∝ h²` não é a forma padrão da viscosidade numérica (Monaghan escala com `h`), então não vira o
+esquema da tese.
+
+*Teste pré-registrado (escrito antes de rodar):* as mesmas 4 rodadas a 1.5× (liso e R3, sementes 1
+e 2), com `mu` = 0.020 / 2.25 = 0.00889 e nada mais mudado (cópia dos `main.py` e `src/` das
+rodadas `_hr`). Pastas `runs/swarm/P2R23_bolsao[_s2]_wendland_hr_mu` e
+`runs/rugosidade/R3a_bolsao[_s2]_wendland_hr_mu`.
+
+*Predição:*
+1. O freio viscoso nas 20 líderes volta a 0.09-0.13 do arrasto (era 0.21-0.22 a 1.5×, 0.10-0.11 no
+   `_v2`).
+2. A razão de raio R3/liso sobe para 0.77-0.83 nas duas sementes (média `_v2`: 0.805; 1.5× com `μ`
+   original: 0.717 e 0.688).
+3. O `R99` do liso recupera parte da perda de 16%, sem chegar ao `_v2`, porque a largada atrasada
+   (item 2 do diagnóstico) é uma segunda causa: esperado entre 2.95 e 3.30 (era 2.80; `_v2` 3.34-3.37).
+
+*Refuta a atribuição:* o freio volta a ~0.11 e a razão de raio continua abaixo de 0.75 nas duas
+sementes. Nesse caso o freio viscoso não é a causa principal da dependência da resolução.
+
+*Resultado (2026-12-18):*
+
+| | `_v2` s1 / s2 | 1.5× s1 / s2 | **1.5× com `μ/2.25` s1 / s2** |
+|---|---:|---:|---:|
+| freio viscoso / arrasto nas líderes | 0.10-0.11 | 0.21-0.22 | **0.06-0.11** |
+| `R99` do liso (t 35-48) | 3.340 / 3.370 | 2.797 / 2.804 | **3.177 / 3.276** |
+| razão de raio R3/liso | 0.795 / 0.820 | 0.717 / 0.688 | **0.718 / 0.834** |
+| razão de expansão | 0.661 / 0.783 | 0.743 / 0.685 | 0.883 / 0.710 |
+| razão do motor | 0.502 / 0.468 | 0.513 / 0.629 | 0.365 / 0.554 |
+
+`R99` do R3 ao longo do tempo (t = 5, 10, 15, 20, 25, 30, 35, 40, 45, 48):
+
+| | s1 | s2 |
+|---|---|---|
+| `_v2` | 0.78 1.06 1.28 1.52 1.81 2.03 2.35 2.62 2.80 2.88 | 0.77 1.05 1.25 1.52 1.84 2.08 2.33 2.70 2.99 3.05 |
+| 1.5× | 0.81 1.02 1.01 1.05 1.20 1.45 1.72 1.94 2.14 2.26 | 0.68 0.99 0.98 1.00 1.14 1.36 1.65 1.87 2.06 2.23 |
+| 1.5× com `μ/2.25` | 0.76 0.99 0.98 1.07 1.30 1.62 1.91 2.19 2.48 2.74 | 0.69 1.01 1.26 1.45 1.79 2.04 2.31 2.70 2.91 3.10 |
+
+Predições 1 e 3 confirmadas; predição 2 confirmada só na semente 2. O critério de refutação não foi
+atingido (a semente 2 fica em 0.834). Leitura:
+- **O liso mais lento a 1.5× é o freio viscoso.** Com o freio de volta ao valor de referência, o
+  liso recupera 70-85% da perda (2.80 → 3.18-3.28, contra 3.34-3.37), e o resto é compatível com a
+  largada atrasada.
+- **A trava do R3 no primeiro anel é outro mecanismo, e depende da realização.** Na semente 2 ela
+  some e o R3 segue a curva do `_v2`; na semente 1 ela continua (R ≈ 1.0 de t = 10 a t = 20, como a
+  1.5× sem correção), e depois a colônia expande mais rápido que no `_v2` e chega a 2.74 contra 2.88.
+  Não é efeito do `μ`; é um evento de contato no primeiro anel que a resolução torna possível.
+- **Consequência para a tese:** a dependência da resolução do liso tem causa identificada e corrigível
+  (freio sobre a líder de uma partícula). A da razão do R3 não: com duas sementes, uma converge e
+  outra não. O item continua ABERTO e a tese declara (a): números na resolução de referência, com a
+  ressalva de que a 1.5× a razão de raio do R3 varia de 0.72 a 0.83 entre sementes.
+
 
 ### 1.2 O arrasto linear é integrado explicitamente com γ·dt acima de 1 — **Alta — CORRIGIDO** (arrasto implícito no baseline, 2026-12-17; série refeita como `_v2`)
 
@@ -736,7 +862,7 @@ nenhum dos dois. O ágar é representado por partículas passivas, não por um g
 
 ## 3. Biologia
 
-### 3.1 A colônia quase não cresce: ela é construída — **Alta — EM CURSO** (figura a partir das rodadas sem deposição do 4.1)
+### 3.1 A colônia quase não cresce: ela é construída — **Alta — FECHADO** (medido nas rodadas sem deposição; frase de método no 4.1)
 
 **Onde:** `r_growth = 0.02` com gate de nutriente e teto em `ρ_b < 0.8`.
 
@@ -836,7 +962,7 @@ diferenciação celular. É a mesma limitação declarada por [T15]. Basta citar
 
 ## 4. Dispositivos numéricos de construção do corpo
 
-### 4.1 A maior parte da colônia é filler, e a largura do braço é um parâmetro — **Alta — EM CURSO** (rodadas sem deposição na fila)
+### 4.1 A maior parte da colônia é filler, e a largura do braço é um parâmetro — **Alta — FECHADO** (rodadas sem deposição: a frenagem não depende do dispositivo; largura, preenchimento e parte da contagem de braços dependem)
 
 **Onde:**
 - wake (`_deposita_rastro`);
@@ -890,6 +1016,42 @@ dispositivo de construção do corpo e a conclusão da série de rugosidade prec
 
 *Ressalva:* sem o filler, o `R99` passa a ser medido só nas vivas (`ρ_b ≥ 0.1`), que são poucas e
 espalhadas na frente. Reportar também o raio pelo percentil 90 e a contagem de vivas além de 0.85 R.
+
+**Resultado (2026-12-17).**
+
+| | s1 sem dep. | s2 sem dep. | s1 com dep. | s2 com dep. |
+|---|---:|---:|---:|---:|
+| `R99` do liso (janela) | 3.25 | 3.22 | 3.34 | 3.37 |
+| razão de `R99` R3/liso | **0.773** | **0.780** | 0.795 | 0.820 |
+| razão de expansão R3/liso | 0.527 | 0.562 | 0.661 | 0.783 |
+| P(parada \| contato a 1 dx), R3 | 33% (n = 3) | 67% (n = 6) | 82% (n = 22) | 50% (n = 26) |
+| P(parada \| contato a 1.5 dx), R3 | 22% (n = 18) | 55% (n = 20) | 49% (n = 43) | 40% (n = 45) |
+| P(parada \| livre), R3 | 5-6% | 3-6% | 13% | 14% |
+| vivas além de 0.6 R99 no liso, t = 50 (em grupos separados) | 30 | 30 | 21 | 17 |
+
+1. **Confirmada: a frenagem não depende do dispositivo.** Sem deposição o R3 freia **mais** que
+   com ela: raio 0.77-0.78 contra 0.80-0.82, expansão 0.53-0.56 contra 0.66-0.78. O dispositivo
+   atenua a frenagem, não a cria.
+2. **Confirmada qualitativamente: a parada no contato persiste.** Encostar num pilar multiplica a
+   chance de parar por 4-20 conforme o limiar (5-6% das livres contra 22-67% das encostadas). Os
+   contatos são poucos (3-6 a 1 dx), porque sem deposição a frente tem só as células vivas, então a
+   faixa de 47-82% não fica testada com precisão.
+3. **Refutada em parte: o número de braços depende do dispositivo.** Sem deposição o liso tem ~30
+   pontas vivas além de 0.6 R99, cada uma na ponta de um túnel de 1-2 dx no ágar; com deposição, 17-21.
+   O wake enterra parte das pontas vizinhas (é o mecanismo da lição #108, agora medido diretamente).
+   A deposição também aumenta o alcance: `R99` do liso +3% na janela, ~10% em t = 50 (3.7 contra
+   4.0-4.1). A direção dos braços não dá para comparar, porque as trajetórias divergem assim que o
+   wake começa (iteração 100).
+
+**O que vai para a tese (3.1 e 4.1):**
+- **Física:** as trajetórias das pontas (Marangoni + flagelo), a abertura dos túneis e a frenagem
+  pelos pilares. A frenagem existe e é maior sem o dispositivo.
+- **Reconstrução:** a largura e o preenchimento do braço (o corpo), e, em parte, o número de braços
+  (a deposição reduz a contagem em cerca de um terço, ao enterrar pontas vizinhas) e o alcance
+  (~10%).
+- Frase: *"Sem o dispositivo de construção do corpo, cada braço é um túnel de uma ou duas células
+  aberto por uma célula móvel; o dispositivo preenche e alarga esses túneis, funde parte deles e
+  atenua a frenagem pelos pilares, mas não a cria."*
 
 ### 4.2 Conservação de massa — **Média**
 
@@ -1373,9 +1535,9 @@ contradição em escolha declarada.
 | # | ponto | gravidade | estado da resposta | ação |
 |---|---|---|---|---|
 | 1.2 | arrasto explícito com γ·dt > 1 | alta | **CORRIGIDO**: série `_v2` refeita; dose mantida (raio 0.922 / 0.869 / 0.805), expansão do R3 0.725 em vez de 0.637; atrito ≤ 10%; 1.6b, 2.7, 4.2 e 5.2 refeitos na `_v2`; figuras refeitas | — |
-| 1.1 | sem convergência em resolução | alta | **EM CURSO**: predição pré-registrada; 4 rodadas a 1.5× na fila | rodar depois da `_v2` |
-| 3.1 | colônia construída, não crescida | alta | **EM CURSO**: as rodadas sem deposição do 4.1 dão a figura | figura sem deposição × baseline e frase de método |
-| 4.1 | largura do braço é parâmetro | alta | **EM CURSO**: 4 rodadas sem deposição na fila, predição pré-registrada | separar o que é física do que é reconstrução |
+| 1.1 | sem convergência em resolução | alta | **ABERTO**: a 1.5× o liso fica 16% menor (freio viscoso na líder de uma partícula ∝ 1/h²; com `μ ∝ h²` recupera para −2 a −5%); a razão de raio do R3 a 1.5× vai de 0.72 a 0.83 entre sementes, por uma trava no primeiro anel que depende da realização | declarar (a); mais sementes a 1.5× se a banca pedir |
+| 3.1 | colônia construída, não crescida | alta | **FECHADO**: medido nas rodadas sem deposição (túneis × corpo reconstruído) | usar a frase do 4.1 |
+| 4.1 | largura do braço é parâmetro | alta | **FECHADO**: sem deposição o R3 freia mais (raio 0.77-0.78); largura, preenchimento e ~1/3 da contagem de braços vêm do dispositivo | usar a frase do 4.1 |
 | 5.5 | aleatório com 1 realização | alta | **TRABALHO FUTURO** (decisão de 2026-12-17): fora da defesa, conclusão restrita a redes regulares | declarar como trabalho futuro |
 | 5.2 | escala do pilar | alta | boa: pilar 4-6 mm, escala dos obstáculos de Kotian et al.; desvio antes do contato confirmado na `_v2` (+14° fora do kernel no R1, detecção ~2.4-3.6 mm contra 5 mm), por −∇c_s | declarar |
 | 2.1 | escala física | alta | boa: tabela dx ↔ mm, t ↔ h e parâmetros convertidos; braços e halo na ordem certa; difusividades 6-23× acima das moleculares; crescimento lento demais | declarar como efetivas; ver 3.1 |
@@ -1401,5 +1563,5 @@ contradição em escolha declarada.
 4. ~~Corrigir a colisão `cs` na viscosidade artificial~~ (feito por renome; par da semente 1 medido).
 5. ~~Arrasto implícito: sementes 2-4~~ (feito; adotado no baseline). ~~Série `_v2`~~ (feita; dose,
    R4, 1.6b, 2.7, 4.2 e 5.2 refeitos nela; figuras refeitas).
-6. Convergência em resolução num par liso + R3 (na fila, depois da `_v2`).
+6. ~~Convergência em resolução num par liso + R3~~ (feita: **refutada**, ver 1.1; falta diagnosticar).
 7. ~~Decidir o destino do arranjo aleatório~~ (trabalho futuro).

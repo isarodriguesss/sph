@@ -16,8 +16,8 @@ Cada figura responde a uma pergunta da tese; tres seguem figuras do artigo do pr
   fig_serie_crescimento  area contra t; area contra raio de giro (log-log)
   fig_serie_dose         raio e expansao relativos ao liso (pareados pela semente) contra a porosidade
   fig_serie_lideres      numero de lideres e motor contra t
-  fig_serie_quimica      c_s em volta do pilar e no corte pelo centro, contra o liso
-  fig_serie_painel       colonias em t=50 lado a lado, particulas sobre o nutriente (Fig. 3)
+  fig_serie_quimica      c_s, isolinhas e fluxo difusivo (-grad c_s) na grade completa, sem colonia
+  fig_serie_painel       colonias em t=50 lado a lado, particulas SPH em ambar com guia R99 liso
 
 DEFINICOES:
   colonia      rho_b >= 0.1 ou filler (§2.2); R99 = percentil 99 do raio dela
@@ -53,7 +53,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.colors import LinearSegmentedColormap, LogNorm
+from matplotlib.colors import LinearSegmentedColormap, LogNorm, PowerNorm
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 
@@ -683,126 +683,219 @@ def em_volta(F, raio=1.4, nth=37):
     return np.degrees(th), 0.5 * (amostra(v) + amostra(-v))
 
 
-def fig_quimica(DS, cores, out, extras=()):
-    """Surfactante em volta do pilar medio (mesmos pilares no liso), media sobre as sementes."""
-    sem = [DS] + list(extras)
-    rug = DS[1:]
-    linhas = [[f"a{i}", f"p{i}"] for i in range(len(rug))]
-    fig, ax = plt.subplot_mosaic(
-        linhas, figsize=(7.0, 2.9 * len(rug)), constrained_layout=True
-    )
-    g = np.linspace(-W_PM, W_PM, N_PM)
-    fx = np.abs(g) <= 0.5
-    for i, D in enumerate(rug):
-        par = [pares_pilar(S[i + 1], S[0]) for S in sem]
-        par = [x for x in par if x[0] is not None]
-        if not par:
-            continue
-        n = sum(x[2] for x in par)
-        c = cores[D["nome"]]
-        a = ax[f"a{i}"]
-        VL = np.array([em_volta(x[1])[1] for x in par])
-        VR = np.array([em_volta(x[0])[1] for x in par])
-        th = em_volta(par[0][1])[0]
-        faixa(a, th, VL.mean(0), sd(VL), dict(color="k", ls="-"), "liso, mesmo círculo (sem pilar)")
-        faixa(a, th, VR.mean(0), sd(VR), dict(color=c, ls="-"), f"{D['nome']}, em volta do pilar")
-        a.set_xlim(0, 180)
-        a.set_xticks([0, 45, 90, 135, 180])
-        a.set_xticklabels(["0°\nfrente\n(centro)", "45°", "90°\nlado", "135°", "180°\ntrás\n(fora)"],
-                          fontsize=7)
-        a.set_ylabel(r"$c_s$ / $c_s$ que chega do centro")
-        a.set_title(f"{D['nome']}: em volta do pilar ({n} pilares × quadros, {len(par)} sementes)",
-                    loc="left", fontsize=8)
-        a.legend(fontsize=6.5, loc="upper right")
-        ins = a.inset_axes([0.04, 0.06, 0.22, 0.32])
-        ins.add_patch(plt.Circle((0, 0), 1.0, color="#5c5c5c", lw=0))
-        ins.add_patch(plt.Circle((0, 0), 1.4, fill=False, ls="--", lw=0.8, color=c))
-        ins.annotate("", xy=(2.1, -1.75), xytext=(0.6, -1.75),
-                     arrowprops=dict(arrowstyle="->", lw=0.7))
-        ins.text(1.35, -1.55, "fora", fontsize=5.5, ha="center")
-        ins.text(-1.65, 0, "0°", fontsize=5.5, ha="right", va="center")
-        ins.text(1.65, 0, "180°", fontsize=5.5, ha="left", va="center")
-        ins.set_xlim(-2.4, 2.4)
-        ins.set_ylim(-2.1, 2.1)
-        ins.set_aspect("equal")
-        ins.axis("off")
+def preenche_nans(F, sigma=1.2):
+    m = np.isfinite(F)
+    if not m.any():
+        return np.zeros_like(F)
+    _, idx = ndi.distance_transform_edt(~m, return_indices=True)
+    cheio = F[tuple(idx)]
+    return ndi.gaussian_filter(cheio, sigma=sigma) if sigma > 0 else cheio
 
-        a = ax[f"p{i}"]
-        a.axvspan(-1, 1, color="#5c5c5c", alpha=0.35, lw=0, label=f"pilar (só no {D['nome']})")
-        with np.errstate(invalid="ignore"):
-            CL = np.array([np.nanmean(x[1][fx], 0) for x in par])
-            CR = np.array([np.nanmean(x[0][fx], 0) for x in par])
-            faixa(a, g, CL.mean(0), sd(CL), dict(color="k", ls="-"), "liso, mesmo lugar")
-            faixa(a, g, CR.mean(0), sd(CR), dict(color=c, ls="-"), D["nome"])
-        a.set_xlim(-W_PM, W_PM)
-        a.set_xlabel("← centro      raios do pilar      fora →", fontsize=7.5)
-        a.set_ylabel(r"$c_s$ / $c_s$ que chega do centro")
-        a.set_title("corte pelo centro do pilar", loc="left", fontsize=8)
-        a.legend(fontsize=6.5)
+
+def trunca_cmap(nome, a, b):
+    base = plt.get_cmap(nome)
+    return LinearSegmentedColormap.from_list(
+        f"{nome}_{a:.2f}_{b:.2f}", base(np.linspace(a, b, 256))
+    )
+
+
+def fig_quimica(DS, cores, out, extras=()):
+    sem = [DS] + list(extras)
+    L, n, t_alvo = 5.0, 420, 50.0
+    g = np.linspace(-L, L, n)
+    dg = g[1] - g[0]
+    GX, GY = np.meshgrid(g, g)
+    pts = np.c_[GX.ravel(), GY.ravel()]
+
+    fig, ax = plt.subplots(
+        1, len(DS), figsize=(2.65 * len(DS) + 0.6, 3.25), constrained_layout=True
+    )
+    eixos = np.atleast_1d(ax)
+    im = None
+    for idx, (a, D) in enumerate(zip(eixos, DS)):
+        cs_list = []
+        for lista in sem:
+            _, f = min(quadros(lista[idx]["run"]), key=lambda p: abs(p[0] - t_alvo))
+            d = carrega(f)
+            sel_p = (np.abs(d["x"]) < L + 0.5) & (np.abs(d["y"]) < L + 0.5)
+            ds = {
+                k: d[k][sel_p]
+                for k in ("x", "y", "m", "rho", "cs")
+            }
+            cs_list.append(shepard_pts(ds, pts).reshape(n, n))
+        cs_g = np.mean(cs_list, axis=0)
+
+        geo = D["geo"]
+        cs_mask = cs_g.copy()
+        mask_pil = np.zeros((n, n), bool)
+        mask_rf = np.zeros((n, n), bool)
+        if geo is not None:
+            dp, _ = cKDTree(geo["c"]).query(pts)
+            mask_pil = (dp < geo["R"]).reshape(n, n)
+            mask_rf = (dp <= geo["Rf"]).reshape(n, n)
+            cs_mask[mask_rf] = np.nan
+
+        cs_grad = preenche_nans(cs_mask, sigma=1.2)
+        im = a.imshow(
+            np.where(mask_pil, np.nan, cs_g),
+            origin="lower",
+            extent=[-L, L, -L, L],
+            cmap="YlGnBu",
+            norm=PowerNorm(gamma=0.55, vmin=0.0, vmax=0.50),
+            interpolation="bilinear",
+        )
+
+        cs_cont = np.where(mask_rf, np.nan, cs_grad) if geo is not None else cs_grad
+        a.contour(
+            g,
+            g,
+            cs_cont,
+            levels=[0.02, 0.04, 0.07, 0.10, 0.14, 0.18, 0.22, 0.26, 0.34, 0.38, 0.42, 0.46],
+            colors="white",
+            linewidths=0.55,
+            alpha=0.88,
+        )
+        a.contour(
+            g,
+            g,
+            cs_cont,
+            levels=[0.30],
+            colors="#d94801",
+            linewidths=1.2,
+            linestyles="--",
+        )
+
+        gy_c, gx_c = np.gradient(cs_grad, dg, dg)
+        jx = np.where(mask_rf, np.nan, -gx_c) if geo is not None else -gx_c
+        jy = np.where(mask_rf, np.nan, -gy_c) if geo is not None else -gy_c
+        a.streamplot(
+            g,
+            g,
+            jx,
+            jy,
+            density=1.05,
+            color="#1a1a1a",
+            linewidth=0.45,
+            arrowsize=0.48,
+        )
+
+        if geo is not None:
+            for px, py in geo["c"]:
+                if abs(px) < L + geo["R"] and abs(py) < L + geo["R"]:
+                    a.add_patch(
+                        plt.Circle(
+                            (px, py),
+                            geo["R"],
+                            facecolor="#5c5c5c",
+                            edgecolor="k",
+                            lw=0.35,
+                            zorder=5,
+                        )
+                    )
+
+        a.set_xlim(-L, L)
+        a.set_ylim(-L, L)
+        a.set_aspect("equal")
+        a.set_xticks([-4, -2, 0, 2, 4])
+        a.set_yticks([-4, -2, 0, 2, 4])
+        a.set_xlabel("$x$", fontsize=7.5)
+        if idx == 0:
+            a.set_ylabel("$y$", fontsize=7.5)
+        else:
+            a.set_yticklabels([])
+        a.set_title(
+            f"({chr(97 + idx)}) {D['nome']} (φ = {phi(D):.2f})",
+            loc="left",
+            fontsize=8.2,
+        )
+
+    cb = fig.colorbar(
+        im,
+        ax=eixos,
+        shrink=0.86,
+        pad=0.015,
+        ticks=[0.0, 0.02, 0.05, 0.10, 0.20, 0.30, 0.40, 0.50],
+    )
+    cb.set_label(r"$c_s$ (escala $\gamma = 0.55$; tracejado laranja: $c_s = 0.30$)")
+    amostra = f"média de {len(sem)} sementes" if len(sem) > 1 else "semente 1"
+    fig.suptitle(
+        rf"$t = {t_alvo:.0f}$; {amostra}; linhas de fluxo $-\nabla c_s$ (sem colônia)",
+        fontsize=8.6,
+    )
     salva(fig, out, "fig_serie_quimica")
 
 
 def fig_painel(DS, out, t_alvo=50.0, L=5.0, n=500, nome="fig_serie_painel"):
-    """Fig. 3 do artigo: particulas da colonia sobre o campo de nutriente, pilares em cinza.
-
-    Fundo = nutriente `c_n` (verde = intacto, claro = consumido), como o verde do artigo.
-    Particulas = colonia (rho_b >= 0.1 ou filler), cor = rho_b; o agar nao e desenhado.
-    """
-    cmap_n = LinearSegmentedColormap.from_list("nutriente", ["#ffffff", "#6f9e86"])
+    cmap_rb = trunca_cmap("YlOrBr", 0.18, 0.96)
+    r99_liso = min(DS[0]["fr"], key=lambda q: abs(q["t"] - t_alvo))["r99"]
     fig, ax = plt.subplots(
-        1, len(DS), figsize=(2.6 * len(DS) + 0.6, 3.0), constrained_layout=True
+        1, len(DS), figsize=(2.65 * len(DS) + 0.6, 3.25), constrained_layout=True
     )
-    g = np.linspace(-L, L, n)
-    GX, GY = np.meshgrid(g, g)
-    for a, D in zip(np.atleast_1d(ax), DS):
+    eixos = np.atleast_1d(ax)
+    sc = None
+    t = t_alvo
+    for i, (a, D) in enumerate(zip(eixos, DS)):
         t, f = min(quadros(D["run"]), key=lambda p: abs(p[0] - t_alvo))
         d = carrega(f)
-        janela = (np.abs(d["x"]) < L + 0.3) & (np.abs(d["y"]) < L + 0.3)
-        dist, idx = cKDTree(np.c_[d["x"][janela], d["y"][janela]]).query(
-            np.c_[GX.ravel(), GY.ravel()], k=16
-        )
-        w = spline(dist / (1.8 * DX)) * (d["m"] / d["rho"])[janela][idx]
-        cn = (w * d["c_n"][janela][idx]).sum(1) / np.maximum(w.sum(1), 1e-12)
-        a.imshow(
-            cn.reshape(n, n),
-            origin="lower",
-            extent=[-L, L, -L, L],
-            cmap=cmap_n,
-            vmin=0.35,
-            vmax=1.0,
-            interpolation="bilinear",
-        )
-        geo = D["geo"]
-        if geo is not None:
-            for cx, cy in geo["c"]:
-                if abs(cx) < L + 0.5 and abs(cy) < L + 0.5:
-                    a.add_patch(plt.Circle((cx, cy), geo["R"], color="#5c5c5c", lw=0))
-        col = ((d["rho_b_grown"] >= 0.1) | (d["is_filler"] > 0.5)) & janela
+        janela = (np.abs(d["x"]) < L + 0.4) & (np.abs(d["y"]) < L + 0.4)
+        col_all = (d["rho_b_grown"] >= 0.1) | (d["is_filler"] > 0.5)
+        col = col_all & janela
+        a.set_facecolor("#f7f8fa")
         sc = a.scatter(
             d["x"][col],
             d["y"][col],
             c=d["rho_b_grown"][col],
-            cmap="viridis",
-            vmin=0.1,
-            vmax=0.8,
-            s=0.35,
+            cmap=cmap_rb,
+            vmin=0.10,
+            vmax=0.85,
+            s=1.15,
             lw=0,
             rasterized=True,
         )
+        geo = D["geo"]
+        if geo is not None:
+            for cx, cy in geo["c"]:
+                if abs(cx) < L + geo["R"] + 0.1 and abs(cy) < L + geo["R"] + 0.1:
+                    a.add_patch(
+                        plt.Circle(
+                            (cx, cy),
+                            geo["R"],
+                            facecolor="#dfe3e6",
+                            edgecolor="#4a4a4a",
+                            lw=0.4,
+                            zorder=5,
+                        )
+                    )
+        a.add_patch(
+            plt.Circle(
+                (0.0, 0.0),
+                r99_liso,
+                fill=False,
+                ls="--",
+                edgecolor="0.35",
+                lw=0.75,
+                alpha=0.85,
+                zorder=6,
+            )
+        )
         q = min(D["fr"], key=lambda q: abs(q["t"] - t))
         a.set_title(
-            f"{D['nome']}, φ ≈ {phi(D):.2f}\n"
-            f"N = {int(col.sum())}, $R_{{99}}$ = {q['r99']:.2f}, $D_b$ = {q['Db']:.2f}",
-            fontsize=7.5,
+            f"({chr(97 + i)}) {D['nome']} (φ = {phi(D):.2f})\n"
+            f"$N$ = {int(col_all.sum())}, $R_{{99}}$ = {q['r99']:.2f}",
+            fontsize=8.0,
+            pad=5,
         )
         a.set_xlim(-L, L)
         a.set_ylim(-L, L)
         a.set_aspect("equal")
         a.set_xticks([])
         a.set_yticks([])
-    cb = fig.colorbar(sc, ax=ax, shrink=0.8, pad=0.01)
+    cb = fig.colorbar(sc, ax=eixos, shrink=0.84, pad=0.015)
     cb.set_label(r"$\rho_b$ da partícula")
-    fig.suptitle(f"t = {t:.0f}; semente 1 (SEED = 20260806); fundo: nutriente $c_n$ (verde = intacto)", fontsize=8)
+    fig.suptitle(
+        rf"$t = {t:.0f}$; semente 1 (SEED = 20260806); tracejado: $R_{{99}}^{{\mathrm{{liso}}}}$",
+        fontsize=8.6,
+    )
     salva(fig, out, nome)
 
 

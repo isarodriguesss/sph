@@ -208,6 +208,61 @@ atingido (a semente 2 fica em 0.834). Leitura:
   outra não. O item continua ABERTO e a tese declara (a): números na resolução de referência, com a
   ressalva de que a 1.5× a razão de raio do R3 varia de 0.72 a 0.83 entre sementes.
 
+*Sementes 3 e 4 (pré-registro, 2026-12-21, escrito antes de rodar).* Pergunta: a trava do R3 no
+primeiro anel a 1.5× é rara ou frequente? Mesma configuração das rodadas `_hr_mu` (1.5×, `μ/2.25`,
+cópia de `main.py` e `src/` da semente 2), só com `SEED` 20260808 e 20260809, as mesmas sementes 3 e
+4 da série `_v2`. Pastas `runs/swarm/P2R23_bolsao_s3[_s4]_wendland_hr_mu` e
+`runs/rugosidade/R3a_bolsao_s3[_s4]_wendland_hr_mu`. A variante com `μ/2.25` foi escolhida porque
+tira a causa já identificada do liso mais lento (freio viscoso na líder); o que sobra de diferença no
+R3 é a trava.
+
+- *Definição de trava:* `R99` do R3 ≤ 1.10 em t = 15 **e** em t = 20 (s1 trava: 0.98 / 1.07;
+  s2 não: 1.26 / 1.45).
+- *Medidas:* razão de raio R3/liso e razão de expansão nas janelas da §21.7, `R99` do liso (t 35-48)
+  e o freio viscoso nas 20 líderes, como nas sementes 1 e 2.
+- *Predição:* o freio fica em 0.06-0.11 e o `R99` do liso em 3.15-3.30 nas duas sementes (como s1 e
+  s2). Sobre a trava não há predição de valor: com 1 em 2 até agora, 0, 1 ou 2 travas em 2 são
+  todas compatíveis.
+- *Leitura combinada das 4 sementes:* 0-1 travas em 4 → evento raro, a média das razões de raio a
+  1.5× fica perto do `_v2` e a ressalva vira "uma realização em quatro trava no primeiro anel";
+  3-4 em 4 → a trava é típica a 1.5×, e o valor da razão de raio depende da resolução (o item segue
+  ABERTO com ressalva quantitativa).
+
+*Resultado (2026-12-22).* As quatro rodadas completaram; s1 e s2 recalculadas com o mesmo script
+(`plots/serie_rugosidade.py`, `r99_serie` e `janela_r`) reproduzem os valores da tabela acima.
+
+| 1.5× com `μ/2.25` | s1 | s2 | **s3** | **s4** | média (4) |
+|---|---:|---:|---:|---:|---:|
+| `R99` do liso (t 35-48) | 3.177 | 3.276 | **3.016** | **3.079** | 3.137 |
+| razão de raio R3/liso | 0.718 | 0.834 | **0.761** | **0.853** | 0.792 ± 0.063 |
+| razão de expansão | 0.883 | 0.710 | **0.628** | **0.812** | 0.758 |
+| `R99` do R3 em t = 15 / 20 | 0.98 / 1.07 | 1.26 / 1.45 | **1.02 / 1.12** | **1.19 / 1.44** | |
+| trava pelo critério | sim | não | **não (por 0.02)** | **não** | 1 em 4 |
+
+`R99(t)` em t = 5, 10, 15, 20, 25, 30, 35, 40, 45, 48:
+
+| | s3 | s4 |
+|---|---|---|
+| liso | 0.72 1.03 1.28 1.58 1.89 2.23 2.57 2.90 3.27 3.49 | 0.73 1.06 1.33 1.61 1.97 2.32 2.63 2.99 3.32 3.46 |
+| R3 | 0.80 1.02 1.02 1.12 1.37 1.79 2.09 2.31 2.34 2.38 | 0.63 0.93 1.19 1.44 1.74 2.00 2.26 2.54 2.82 2.98 |
+
+Leitura:
+- **Trava:** pelo critério pré-registrado, 1 em 4 (só s1), o que cai na faixa "rara". Mas a s3 fica
+  a 0.02 do limiar: o R3 anda só 1.02 → 1.12 entre t = 10 e t = 20, contra 1.19 → 1.44 na s4. A
+  leitura honesta é **1 trava clara e 1 quase-trava em 4**, entre as duas faixas pré-registradas.
+  A s3 também para de novo no fim (2.31 → 2.38 de t = 40 a 48), num anel mais externo.
+- **Razão de raio:** a média das 4 sementes (0.792) fica perto da média `_v2` (0.805), mas a
+  dispersão entre sementes é maior a 1.5× (0.72 a 0.85). A dose não muda de direção em nenhuma
+  semente.
+- **Predição do liso errou:** `R99` de 3.02 e 3.08, abaixo da faixa prevista 3.15-3.30. A
+  recuperação com `μ/2.25` é menor nessas sementes; a largada atrasada (item 2 do diagnóstico) pesa
+  mais do que se estimou com s1 e s2.
+- **Não medido ainda:** o freio viscoso nas 20 líderes das sementes 3 e 4.
+- **Consequência para a tese:** o item segue ABERTO, com ressalva que agora tem base em 4 sementes:
+  a 1.5× a razão de raio do R3 tem média 0.79 (igual à resolução de referência dentro do ruído) e
+  varia de 0.72 a 0.85 entre realizações, porque em parte delas a colônia fica retida no primeiro
+  anel de pilares.
+
 
 ### 1.2 O arrasto linear é integrado explicitamente com γ·dt acima de 1 — **Alta — CORRIGIDO** (arrasto implícito no baseline, 2026-12-17; série refeita como `_v2`)
 
@@ -1535,7 +1590,7 @@ contradição em escolha declarada.
 | # | ponto | gravidade | estado da resposta | ação |
 |---|---|---|---|---|
 | 1.2 | arrasto explícito com γ·dt > 1 | alta | **CORRIGIDO**: série `_v2` refeita; dose mantida (raio 0.922 / 0.869 / 0.805), expansão do R3 0.725 em vez de 0.637; atrito ≤ 10%; 1.6b, 2.7, 4.2 e 5.2 refeitos na `_v2`; figuras refeitas | — |
-| 1.1 | sem convergência em resolução | alta | **ABERTO**: a 1.5× o liso fica 16% menor (freio viscoso na líder de uma partícula ∝ 1/h²; com `μ ∝ h²` recupera para −2 a −5%); a razão de raio do R3 a 1.5× vai de 0.72 a 0.83 entre sementes, por uma trava no primeiro anel que depende da realização | declarar (a); mais sementes a 1.5× se a banca pedir |
+| 1.1 | sem convergência em resolução | alta | **ABERTO**: a 1.5× o liso fica 16% menor (freio viscoso na líder de uma partícula ∝ 1/h²; com `μ ∝ h²` recupera para −2 a −5%); com 4 sementes a 1.5× (`μ/2.25`), a razão de raio do R3 tem média 0.79 (`_v2`: 0.805) e vai de 0.72 a 0.85, com 1 trava clara e 1 quase-trava no primeiro anel | declarar (a) com a faixa de 4 sementes |
 | 3.1 | colônia construída, não crescida | alta | **FECHADO**: medido nas rodadas sem deposição (túneis × corpo reconstruído) | usar a frase do 4.1 |
 | 4.1 | largura do braço é parâmetro | alta | **FECHADO**: sem deposição o R3 freia mais (raio 0.77-0.78); largura, preenchimento e ~1/3 da contagem de braços vêm do dispositivo | usar a frase do 4.1 |
 | 5.5 | aleatório com 1 realização | alta | **TRABALHO FUTURO** (decisão de 2026-12-17): fora da defesa, conclusão restrita a redes regulares | declarar como trabalho futuro |
